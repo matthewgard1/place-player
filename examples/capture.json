@@ -1,0 +1,21 @@
+{
+  "viewport": [640, 360],
+  "shots": [
+    {
+      "label": "Island from the edit camera",
+      "context": "edit",
+      "mode": "fixed",
+      "camera": {"eye": [14, 18, 23], "target": [0, 2, -4], "verticalFov": 70}
+    },
+    {
+      "label": "Walk from spawn",
+      "mode": "spawn",
+      "media": "clip",
+      "duration": 2,
+      "after": 1.5,
+      "audio": true,
+      "inputs": [{"key": "W", "at": 1.6, "hold": 0.8}]
+    },
+    {"label": "Frame the beacon", "mode": "landmark", "subject": "Beacon"}
+  ]
+}

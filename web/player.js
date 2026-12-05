@@ -62,6 +62,7 @@ function play(file, signal) {
   return new Promise((resolve, reject) => {
     const engine = new URL("/runtime/", location.origin);
     engine.searchParams.set("play", "1");
+    engine.searchParams.set("coreui", "0");
     for (const key of ["assets", "backend"]) {
       const value = query.get(key);
       if (value) engine.searchParams.set(key, key === "assets" ? httpUrl(value).href : value);
