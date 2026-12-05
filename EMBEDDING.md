@@ -4,7 +4,7 @@ Unzip the WASM library into a directory served from the same origin as your page
 
 ```html
 <div id="place" style="height: min(65vh, 600px)"></div>
-<input id="file" type="file" accept=".rbxl,.rbxlx">
+<input id="file" type="file" accept=".rbxl,.rbxlx,.zip">
 <button id="close">Close game</button>
 <p id="status" role="status"></p>
 <script type="module">
@@ -35,10 +35,10 @@ Unzip the WASM library into a directory served from the same origin as your page
 </script>
 ```
 
-- `open(fileOrUrl)` accepts a browser `File`, a `URL`, or a URL string. It resolves with the canvas when the place starts. For raw bytes, pass `new File([bytes], "scene.rbxl")`.
+- `open(fileOrUrl)` accepts a browser `File`, a `URL`, or a URL string. It resolves with the canvas when the place starts. For raw bytes, pass `new File([bytes], "scene.rbxl")` or name it `"scene.zip"` for a place and asset bundle. The ZIP needs exactly one root `.rbxl` or `.rbxlx`, with assets in relative paths. For numeric asset IDs, use filenames such as `assets/12345.png` or map the ID in a root `assets.json` such as `{"12345":"assets/brick.png"}`.
 - `close()` unloads the running game and cancels any pending open. You can reuse the player for another place.
 - `frame` is the current iframe, if mounted. Optional `onKeyDown` receives keyboard events inside it.
-- Pass `assets` as a URL to a JSON mapping of Roblox asset IDs to URLs. Cross-origin places and assets must allow browser reads with CORS. The static library uses this manifest for external IDs. You can pass `onAssetWarning({ id, message })` to display unresolved asset warnings in your own UI.
+- Pass `assets` as a URL to a JSON mapping of Roblox asset IDs to URLs. Cross-origin places and assets must allow browser reads with CORS. The static library uses this manifest for external IDs. You can pass `onAssetWarning({ id, path, message })` to display unresolved asset warnings in your own UI. `path` is present for unreadable bundled files.
 - Serve `.wasm` as `application/wasm`. Use HTTPS or localhost for graphics support. For a player hosted on another origin, use the website's iframe integration.
 
 The library is GPL-3.0-only. See `GPL-3.0.txt` and `source.json` in the archive.

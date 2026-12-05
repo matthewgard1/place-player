@@ -45,11 +45,12 @@ function toggleAssetReport(open) {
   if (open) player.frame?.contentDocument?.exitPointerLock?.();
 }
 
-function addAssetWarning({ id, message }) {
-  if (assetWarnings.has(id)) return;
-  assetWarnings.set(id, message);
+function addAssetWarning({ id, path, message }) {
+  const reference = path ? `./${path}` : `rbxassetid://${id}`;
+  if (assetWarnings.has(reference)) return;
+  assetWarnings.set(reference, message);
   const row = document.createElement("li");
-  row.textContent = `rbxassetid://${id} · ${message}`;
+  row.textContent = `${reference} · ${message}`;
   byId("asset-list").append(row);
   const count = assetWarnings.size;
   byId("asset-count").textContent = count;
@@ -149,7 +150,7 @@ menu.addEventListener("click", () => toggleMenu(actions.hidden));
 assetToggle.addEventListener("click", () => toggleAssetReport(assetReport.hidden));
 byId("copy-assets").addEventListener("click", async () => {
   const report = ["Place Player asset report",
-    ...[...assetWarnings].map(([id, reason]) => `rbxassetid://${id} — ${reason}`)].join("\n");
+    ...[...assetWarnings].map(([reference, reason]) => `${reference} — ${reason}`)].join("\n");
   try {
     await navigator.clipboard.writeText(report);
     byId("asset-feedback").textContent = "Copied";

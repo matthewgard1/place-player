@@ -43,6 +43,9 @@ def package(source, output, optimizer, static):
     runtime = output / "runtime"
     runtime.mkdir()
     shutil.move(output / "runtime-assets.js", runtime / "runtime-assets.js")
+    prefetch = output / "studio-prefetch.js"
+    prefetch_script = prefetch.read_text()
+    prefetch.unlink()
     with tempfile.TemporaryDirectory() as temporary:
         if optimizer:
             optimized = Path(temporary) / "optimized.wasm"
@@ -70,7 +73,8 @@ def package(source, output, optimizer, static):
         relay = "false" if static else "true"
         page = page.replace("</head>",
                             '<style>#rsw_player{display:none!important}</style>'
-                            f'<script data-relay="{relay}" src="./runtime-assets.js"></script></head>')
+                            f'<script data-relay="{relay}" src="./runtime-assets.js"></script>'
+                            f'<script>{prefetch_script}</script></head>')
         (runtime / "index.html").write_text(page)
         revisions = source_revisions()
         revisions.update(wasmSha256=hashlib.sha256(blob).hexdigest(), wasmBytes=len(blob))

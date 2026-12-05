@@ -1,5 +1,5 @@
 const maxFileBytes = 100 * 1024 * 1024;
-const placeExtension = /\.rbxlx?$/i;
+const placeExtension = /\.(rbxlx?|zip)$/i;
 
 function httpUrl(value) {
   const url = new URL(value, location.href);
@@ -19,7 +19,8 @@ async function fetchPlace(source, signal) {
   if (!response.ok) throw new Error(`The place URL returned HTTP ${response.status}.`);
   if (Number(response.headers.get("Content-Length")) > maxFileBytes) throw new Error("This place exceeds 100 MB.");
   const tail = decodeURIComponent(url.pathname.split("/").pop());
-  return new File([await response.blob()], placeExtension.test(tail) ? tail : "place.rbxl");
+  const fallback = response.headers.get("Content-Type")?.includes("application/zip") ? "place.zip" : "place.rbxl";
+  return new File([await response.blob()], placeExtension.test(tail) ? tail : fallback);
 }
 
 /**
@@ -37,7 +38,7 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
     frame = undefined;
   }
 
-  function play(file, signal) {
+  function play(file, signal, bundle) {
     return new Promise((resolve, reject) => {
       const engine = new URL("./runtime/", import.meta.url);
       engine.searchParams.set("play", "1");
@@ -90,6 +91,13 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
           }
           if (!submitted && !loading) {
             submitted = true;
+            try {
+              bundle?.install(win, onAssetWarning);
+            } catch (error) {
+              cleanup();
+              reject(error);
+              return;
+            }
             onStatus?.(`Opening ${file.name}…`);
             const transfer = new win.DataTransfer();
             transfer.items.add(file);
@@ -117,14 +125,22 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
     try {
       const fromUrl = typeof source === "string" || source instanceof URL;
       onStatus?.(fromUrl ? "Fetching place…" : "Reading place…");
-      const file = fromUrl ? await fetchPlace(source, signal) : source;
+      let file = fromUrl ? await fetchPlace(source, signal) : source;
       signal.throwIfAborted();
       if (!(file instanceof File) || !placeExtension.test(file.name)) {
-        throw new Error("Choose a Roblox place file (.rbxl or .rbxlx).");
+        throw new Error("Choose a .rbxl, .rbxlx, or .zip containing a Roblox place.");
       }
-      if (!file.size || file.size > maxFileBytes) throw new Error("Choose a non-empty place file up to 100 MB.");
+      if (!file.size || file.size > maxFileBytes) throw new Error("Choose a non-empty place or ZIP up to 100 MB.");
+      let bundle;
+      if (/\.zip$/i.test(file.name)) {
+        onStatus?.(`Reading ${file.name}…`);
+        const { openPlaceZip } = await import("./place-zip.mjs");
+        bundle = await openPlaceZip(file, signal);
+        file = bundle.place;
+      }
+      signal.throwIfAborted();
       onStatus?.(`Starting player for ${file.name}…`);
-      return await play(file, signal);
+      return await play(file, signal, bundle);
     } catch (error) {
       if (active === operation) close();
       throw error;

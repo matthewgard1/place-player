@@ -21,13 +21,29 @@ Load the downloadable image with `docker load --input place-player-<version>-lin
 
 [Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
 
-Drop a `.rbxl` or `.rbxlx` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. Press Escape or the top-right menu to leave the running game. Leaving releases its renderer and simulation.
+Drop a `.rbxl`, `.rbxlx`, or `.zip` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. Press Escape or the top-right menu to leave the running game. Leaving releases its renderer and simulation.
 
 See the **Embed** page for a working iframe, URL and file bytes examples. In a URL, use `?embed=1&src=...` for a preloaded place. With `parentOrigin` set to the embedding site’s origin, that window can send an ArrayBuffer with the message shown on the page. Omit `src` to let the user select a file.
 
 The hosted Worker looks up public Roblox asset IDs anonymously and streams the assets directly from Roblox’s CDN. The warning button lists IDs that could not load. Copy the report to identify assets to supply.
 
-For private assets and static hosts, use `assets` to supply a JSON mapping such as `{"12345":"./mesh.bin","67890":"./sound.ogg"}`. Mapped URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. A ZIP can be extracted to a static directory and its contents listed in the manifest. Studio’s built-in assets are fetched directly from Roblox’s CDN when available.
+### Bundle a place with its assets
+
+Put exactly one `.rbxl` or `.rbxlx` at the root of the ZIP. Put the assets anywhere inside it. The player reads them as they are needed.
+
+```text
+scene.rbxl
+assets/12345.png
+assets/footsteps.ogg
+assets.json
+```
+
+- `assets/12345.png` automatically satisfies `rbxassetid://12345`.
+- If a numeric ID has multiple matching files or the file has a descriptive name, add an optional root `assets.json` such as `{"67890":"assets/footsteps.ogg"}`. Its paths are relative to the ZIP root.
+- A place can reference a bundled file directly with `rbxasset://assets/footsteps.ogg` or `./assets/footsteps.ogg` in supported content properties. Bundled filenames are case-sensitive.
+- Use a standard unencrypted ZIP, up to 100 MB compressed and 250 MB expanded, with up to 100 MB per file.
+
+For a separate asset host, pass the `assets` URL to a JSON mapping such as `{"12345":"./mesh.bin"}`. Its URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. After you open a place, the player downloads its required Studio content from Roblox’s CDN alongside the engine and reuses it on later runs.
 
 ## Capture runner
 
