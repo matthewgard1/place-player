@@ -26,7 +26,7 @@ async function fetchPlace(source, signal) {
  * Mount a player in a container with a height. Keep this module and runtime/
  * together on the embedding page's origin.
  */
-export function createPlacePlayer(container, { assets, backend, onStatus, onKeyDown } = {}) {
+export function createPlacePlayer(container, { assets, backend, onStatus, onKeyDown, onAssetWarning } = {}) {
   let active;
   let frame;
 
@@ -65,6 +65,9 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
           return;
         }
         if (onKeyDown) win.addEventListener("keydown", onKeyDown, { capture: true });
+        if (onAssetWarning) {
+          win.addEventListener("place-player:asset-warning", (event) => onAssetWarning(event.detail));
+        }
         let submitted = false;
         const observer = new MutationObserver(update);
         const timer = setTimeout(() => {

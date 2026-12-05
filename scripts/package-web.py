@@ -42,6 +42,7 @@ def package(source, output, optimizer, static):
     shutil.copytree(ROOT / "web", output)
     runtime = output / "runtime"
     runtime.mkdir()
+    shutil.move(output / "runtime-assets.js", runtime / "runtime-assets.js")
     with tempfile.TemporaryDirectory() as temporary:
         if optimizer:
             optimized = Path(temporary) / "optimized.wasm"
@@ -64,7 +65,12 @@ def package(source, output, optimizer, static):
         for filename in (name, script.name, *[p.name for p in source.glob("rustudio-*.png")]):
             page = page.replace(f'"/{filename}', f'"./{filename}')
             page = page.replace(f"'/{filename}", f"'./{filename}")
-        page = page.replace("</head>", "<style>#rsw_player{display:none!important}</style></head>")
+        page = page.replace('fetch("./__rbx_health", { cache: "no-store" })',
+                            'Promise.resolve(new Response(null, { status: 404 }))')
+        relay = "false" if static else "true"
+        page = page.replace("</head>",
+                            '<style>#rsw_player{display:none!important}</style>'
+                            f'<script data-relay="{relay}" src="./runtime-assets.js"></script></head>')
         (runtime / "index.html").write_text(page)
         revisions = source_revisions()
         revisions.update(wasmSha256=hashlib.sha256(blob).hexdigest(), wasmBytes=len(blob))

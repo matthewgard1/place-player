@@ -7,12 +7,16 @@ const input = byId("file");
 const drop = byId("drop");
 const menu = byId("game-menu");
 const actions = byId("game-actions");
+const assetWarnings = new Map();
+const assetToggle = byId("asset-warnings");
+const assetReport = byId("asset-report");
 let requestVersion = 0;
 const player = createPlacePlayer(stage, {
   assets: query.get("assets"),
   backend: query.get("backend"),
   onStatus: (message) => setStatus(message, { pending: true }),
   onKeyDown: onEscape,
+  onAssetWarning: addAssetWarning,
 });
 
 if (query.get("embed") === "1") document.body.classList.add("embed");
@@ -35,9 +39,37 @@ function toggleMenu(open, restoreFocus = true) {
   }
 }
 
+function toggleAssetReport(open) {
+  assetReport.hidden = !open;
+  assetToggle.setAttribute("aria-expanded", String(open));
+  if (open) player.frame?.contentDocument?.exitPointerLock?.();
+}
+
+function addAssetWarning({ id, message }) {
+  if (assetWarnings.has(id)) return;
+  assetWarnings.set(id, message);
+  const row = document.createElement("li");
+  row.textContent = `rbxassetid://${id} · ${message}`;
+  byId("asset-list").append(row);
+  const count = assetWarnings.size;
+  byId("asset-count").textContent = count;
+  assetToggle.setAttribute("aria-label", `${count} missing asset${count === 1 ? "" : "s"}`);
+  assetToggle.hidden = false;
+}
+
+function clearAssetWarnings() {
+  toggleAssetReport(false);
+  assetWarnings.clear();
+  assetToggle.hidden = true;
+  byId("asset-list").replaceChildren();
+  byId("asset-feedback").textContent = "";
+  byId("asset-copy-text").hidden = true;
+}
+
 function stop() {
   requestVersion += 1;
   player.close();
+  clearAssetWarnings();
   document.body.classList.remove("playing");
   byId("controls").hidden = true;
   toggleMenu(false, false);
@@ -58,7 +90,12 @@ function onEscape(event) {
   if (event.key !== "Escape" || event.repeat || !document.body.classList.contains("playing")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  toggleMenu(actions.hidden);
+  if (!assetReport.hidden) {
+    toggleAssetReport(false);
+    player.frame?.contentDocument?.getElementById("rustudio_canvas")?.focus();
+  } else {
+    toggleMenu(actions.hidden);
+  }
 }
 
 async function open(source) {
@@ -109,6 +146,21 @@ byId("url-form").addEventListener("submit", (event) => {
 byId("cancel").addEventListener("click", leave);
 byId("leave").addEventListener("click", leave);
 menu.addEventListener("click", () => toggleMenu(actions.hidden));
+assetToggle.addEventListener("click", () => toggleAssetReport(assetReport.hidden));
+byId("copy-assets").addEventListener("click", async () => {
+  const report = ["Place Player asset report",
+    ...[...assetWarnings].map(([id, reason]) => `rbxassetid://${id} — ${reason}`)].join("\n");
+  try {
+    await navigator.clipboard.writeText(report);
+    byId("asset-feedback").textContent = "Copied";
+  } catch {
+    const field = byId("asset-copy-text");
+    field.value = report;
+    field.hidden = false;
+    field.focus();
+    field.select();
+  }
+});
 window.addEventListener("keydown", onEscape, { capture: true });
 
 // Byte transfers are opt-in and accepted only from the embedding window.

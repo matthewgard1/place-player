@@ -111,3 +111,21 @@ body.playing .masthead, body.playing #launcher { display: none; }
 .docs iframe { border: 1px solid #d9d1e6; border-radius: 15px; width: 100%; height: min(60vh, 520px); min-height: 340px; }
 .embed .masthead { padding-top: 12px; padding-bottom: 12px; }
 .embed #launcher { margin-top: clamp(0px, 3vh, 30px); }
+
+
+.asset-toggle {
+  padding: 0 10px; height: 36px; color: #3f2b0d; background: #ffebb6;
+  border: 1px solid #985e17; border-radius: 11px; font-weight: 700;
+}
+.asset-report {
+  position: absolute; top: calc(100% + 8px); right: 0; width: min(370px, calc(100vw - 24px));
+  padding: 14px; border-radius: 15px; color: var(--ink); background: #fffefa;
+  border: 1px solid #d9d1e6; box-shadow: 0 4px 24px #0004; font-size: .9rem;
+}
+.asset-report p { margin: 7px 0; color: var(--muted); }
+.asset-report ul { max-height: min(35vh, 220px); overflow: auto; padding-left: 20px; }
+.asset-report li { overflow-wrap: anywhere; margin: 4px 0; }
+.asset-report button { border: 1px solid #d9d1e6; background: var(--lavender); border-radius: 8px; padding: 7px 10px; }
+.asset-report textarea { width: 100%; margin-top: 8px; min-height: 75px; }
+#asset-feedback { margin-left: 8px; }
+.asset-report :focus-visible, .asset-toggle:focus-visible { outline-color: var(--purple); }

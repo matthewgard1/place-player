@@ -38,7 +38,7 @@ Unzip the WASM library into a directory served from the same origin as your page
 - `open(fileOrUrl)` accepts a browser `File`, a `URL`, or a URL string. It resolves with the canvas when the place starts. For raw bytes, pass `new File([bytes], "scene.rbxl")`.
 - `close()` unloads the running game and cancels any pending open. You can reuse the player for another place.
 - `frame` is the current iframe, if mounted. Optional `onKeyDown` receives keyboard events inside it.
-- Pass `assets` as a URL to a JSON mapping of Roblox asset IDs to URLs. Cross-origin places and assets must allow browser reads with CORS.
+- Pass `assets` as a URL to a JSON mapping of Roblox asset IDs to URLs. Cross-origin places and assets must allow browser reads with CORS. The static library uses this manifest for external IDs. You can pass `onAssetWarning({ id, message })` to display unresolved asset warnings in your own UI.
 - Serve `.wasm` as `application/wasm`. Use HTTPS or localhost for graphics support. For a player hosted on another origin, use the website's iframe integration.
 
 The library is GPL-3.0-only. See `GPL-3.0.txt` and `source.json` in the archive.

@@ -25,7 +25,9 @@ Drop a `.rbxl` or `.rbxlx` onto the card, use the native picker, or open a URL. 
 
 See the **Embed** page for a working iframe, URL and file bytes examples. In a URL, use `?embed=1&src=...` for a preloaded place. With `parentOrigin` set to the embedding site’s origin, that window can send an ArrayBuffer with the message shown on the page. Omit `src` to let the user select a file.
 
-Use `assets` to supply a JSON mapping such as `{"12345":"./mesh.bin","67890":"./sound.ogg"}`. Mapped URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. A ZIP can be extracted to a static directory and its contents listed in the manifest. Studio’s built-in assets are fetched directly from Roblox’s CDN when available.
+The hosted Worker looks up public Roblox asset IDs anonymously and streams the assets directly from Roblox’s CDN. The warning button lists IDs that could not load. Copy the report to identify assets to supply.
+
+For private assets and static hosts, use `assets` to supply a JSON mapping such as `{"12345":"./mesh.bin","67890":"./sound.ogg"}`. Mapped URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. A ZIP can be extracted to a static directory and its contents listed in the manifest. Studio’s built-in assets are fetched directly from Roblox’s CDN when available.
 
 ## Capture runner
 

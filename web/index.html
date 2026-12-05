@@ -51,6 +51,15 @@
   <div id="stage" aria-label="Game viewport"></div>
   <div class="game-controls" id="controls" hidden>
     <button class="game-toggle" id="game-menu" aria-expanded="false" aria-controls="game-actions" aria-label="Game menu" title="Game menu (Esc)">•••</button>
+    <button class="asset-toggle" id="asset-warnings" type="button" aria-expanded="false" aria-controls="asset-report" hidden>⚠ <span id="asset-count"></span></button>
+    <section class="asset-report" id="asset-report" aria-label="Asset warnings" hidden>
+      <strong>Some assets could not load</strong>
+      <p>You can keep playing. The place may be missing animations, images, or sounds.</p>
+      <ul id="asset-list"></ul>
+      <button id="copy-assets" type="button">Copy report</button>
+      <span id="asset-feedback" role="status"></span>
+      <textarea id="asset-copy-text" aria-label="Asset report" readonly hidden></textarea>
+    </section>
     <nav class="game-actions" id="game-actions" aria-label="Game actions" hidden>
       <button id="leave" type="button">Leave game</button>
       <a href="./license.html" target="_blank" rel="noopener" class="icon-button" aria-label="License information" title="License information"><span aria-hidden="true">i</span></a>

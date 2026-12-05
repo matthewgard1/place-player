@@ -6,6 +6,6 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/runtime/*.wasm"]
+    "run_worker_first": ["/runtime/*.wasm", "/runtime/public-assets/*"]
   }
 }
