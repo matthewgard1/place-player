@@ -4,6 +4,8 @@ Play local Roblox place files in a browser, or take repeatable PNG and video cap
 
 ## Browser player
 
+[Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
+
 Drop a `.rbxl` or `.rbxlx` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. Press Escape or the top-right menu to leave the running game. Leaving releases its renderer and simulation.
 
 See the **Embed** page for a working iframe, URL and file bytes examples. In a URL, use `?embed=1&src=...` for a preloaded place. With `parentOrigin` set to the embedding site’s origin, that window can send an ArrayBuffer with the message shown on the page. Omit `src` to let the user select a file.
