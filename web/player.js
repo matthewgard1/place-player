@@ -8,6 +8,7 @@ const drop = byId("drop");
 const loadingScreen = byId("loading-screen");
 const cancel = byId("cancel");
 const menu = byId("game-menu");
+const fullscreen = byId("fullscreen");
 const actions = byId("game-actions");
 const assetWarnings = new Map();
 const assetToggle = byId("asset-warnings");
@@ -22,6 +23,26 @@ const player = createPlacePlayer(stage, {
 });
 
 if (query.get("embed") === "1") document.body.classList.add("embed");
+fullscreen.hidden = !document.fullscreenEnabled;
+
+function updateFullscreen() {
+  const active = Boolean(document.fullscreenElement);
+  const label = active ? "Exit fullscreen" : "Enter fullscreen";
+  fullscreen.toggleAttribute("data-active", active);
+  fullscreen.setAttribute("aria-label", label);
+  fullscreen.title = label;
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error) {
+    console.warn("Could not change fullscreen mode.", error);
+  } finally {
+    if (document.body.classList.contains("playing")) player.focus();
+  }
+}
 
 function setStatus(message, { pending = false, error = false } = {}) {
   const wasPending = !loadingScreen.hidden;
@@ -41,7 +62,7 @@ function toggleMenu(open, restoreFocus = true) {
     player.frame?.contentDocument?.exitPointerLock?.();
     byId("leave").focus();
   } else if (restoreFocus) {
-    player.frame?.contentDocument?.getElementById("rustudio_canvas")?.focus();
+    player.focus();
   }
 }
 
@@ -96,13 +117,14 @@ function leave() {
 function onEscape(event) {
   const pending = !loadingScreen.hidden;
   if (event.key !== "Escape" || event.repeat || (!pending && !document.body.classList.contains("playing"))) return;
+  if (!pending && document.fullscreenElement) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   if (pending) {
     leave();
   } else if (!assetReport.hidden) {
     toggleAssetReport(false);
-    player.frame?.contentDocument?.getElementById("rustudio_canvas")?.focus();
+    player.focus();
   } else {
     toggleMenu(actions.hidden);
   }
@@ -112,12 +134,12 @@ async function open(source) {
   stop();
   const version = requestVersion;
   try {
-    const canvas = await player.open(source);
+    await player.open(source);
     if (version !== requestVersion) return;
     document.body.classList.add("playing");
     byId("controls").hidden = false;
-    canvas.focus();
     setStatus("");
+    player.focus();
   } catch (error) {
     if (version !== requestVersion) return;
     stop();
@@ -156,7 +178,12 @@ byId("url-form").addEventListener("submit", (event) => {
 cancel.addEventListener("click", leave);
 byId("leave").addEventListener("click", leave);
 menu.addEventListener("click", () => toggleMenu(actions.hidden));
-assetToggle.addEventListener("click", () => toggleAssetReport(assetReport.hidden));
+fullscreen.addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFullscreen);
+assetToggle.addEventListener("click", () => {
+  toggleAssetReport(assetReport.hidden);
+  if (assetReport.hidden) player.focus();
+});
 byId("copy-assets").addEventListener("click", async () => {
   const report = ["Place Player asset report",
     ...[...assetWarnings].map(([reference, reason]) => `${reference} — ${reason}`)].join("\n");

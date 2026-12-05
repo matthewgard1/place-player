@@ -36,6 +36,12 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
   let active;
   let frame;
 
+  function focus() {
+    const canvas = frame?.contentDocument?.getElementById("rustudio_canvas");
+    if (!canvas) return;
+    canvas.focus({ preventScroll: true });
+  }
+
   function close() {
     active?.abort();
     active = undefined;
@@ -161,6 +167,7 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
   return {
     open,
     close,
+    focus,
     get frame() { return frame; },
   };
 }
