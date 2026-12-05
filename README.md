@@ -45,6 +45,20 @@ assets.json
 
 For a separate asset host, pass the `assets` URL to a JSON mapping such as `{"12345":"./mesh.bin"}`. Its URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. After you open a place, the player downloads its required Studio content from Roblox’s CDN alongside the engine and reuses it on later runs.
 
+### Pre-bake lighting for a place ZIP
+
+Use Node.js 22 or newer and an unpacked static or WASM player build. Pass your place's bundle directory, with the place file already at its root, and the directory holding your installed Studio content.
+
+```sh
+node scripts/bake-lighting.mjs build/static ./place-bundle \
+  --studio-dir /Applications/RobloxStudio.app/Contents/Resources
+(cd place-bundle && zip -r ../place.zip .)
+```
+
+The script writes the indoor and default sky lighting under `lighting/v1/`. For a custom sky, add `--sky sky.json` with `{"faces":["bk.png","dn.png","ft.png","lf.png","rt.png","up.png"],"orientation":[0,0,0]}`. Face paths are relative to that manifest. A custom-sky-only bake can omit `--studio-dir`.
+
+The player matches the bake to the six source textures, orientation, and browser texture size. A changed sky or Studio asset version is baked in a browser worker. Both the sky and indoor jobs can run at the same time on a browser with at least four logical cores.
+
 ## Capture runner
 
 Use Python 3.10+, Rustudio 0.9.1 and FFmpeg. On new workers, prefetch engine content once with `rustudio --install-studio-content` or point `RUSTUDIO_STUDIO_DIR` to your own Studio content directory. Keep game-specific assets in a persistent `RUSTUDIO_CACHE_DIR` when you have them.

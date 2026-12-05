@@ -43,4 +43,7 @@ Unzip the WASM library into a directory served from the same origin as your page
 - Serve `.wasm` as `application/wasm`. Use HTTPS or localhost for graphics support. For a player hosted on another origin, use the website's iframe integration.
 
 For a custom fullscreen button, call `requestFullscreen()` on the player element from its click handler and `document.exitFullscreen()` to return. Use `:fullscreen` to resize your viewport if it has a fixed height. Call `player.focus()` after the transition. For the hosted iframe, add `allow="fullscreen"` to enable its built-in button.
+
+The library includes `bake-lighting.mjs`. Run `node bake-lighting.mjs --help` to generate lighting files that can travel with a place ZIP. The library uses the bundled bake when its texture inputs, orientation, and browser texture size match.
+
 The library is GPL-3.0-only. See `GPL-3.0.txt` and `source.json` in the archive.

@@ -55,6 +55,7 @@ def main():
         shutil.copytree(static / "runtime", library / "runtime")
         for name in ("player.mjs", "place-zip.mjs", "GPL-3.0.txt", "source.json"):
             shutil.copyfile(static / name, library / name)
+        shutil.copyfile(ROOT / "scripts/bake-lighting.mjs", library / "bake-lighting.mjs")
         shutil.copyfile(ROOT / "EMBEDDING.md", library / "README.md")
         shutil.make_archive(str(output / (basename + "-wasm")), "zip", library)
 

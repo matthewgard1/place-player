@@ -42,7 +42,8 @@ def package(source, output, optimizer, static):
     shutil.copytree(ROOT / "web", output)
     runtime = output / "runtime"
     runtime.mkdir()
-    shutil.move(output / "runtime-assets.js", runtime / "runtime-assets.js")
+    for filename in ("runtime-assets.js", "lighting.mjs", "lighting-worker.mjs", "lighting-format.mjs"):
+        shutil.move(output / filename, runtime / filename)
     prefetch = output / "studio-prefetch.js"
     prefetch_script = prefetch.read_text()
     prefetch.unlink()
@@ -75,7 +76,6 @@ def package(source, output, optimizer, static):
                             '<style>#rsw_player{display:none!important}</style>'
                             f'<script data-relay="{relay}" src="./runtime-assets.js"></script>'
                             f'<script>{prefetch_script}</script></head>')
-        (runtime / "index.html").write_text(page)
         revisions = source_revisions()
         revisions.update(wasmSha256=hashlib.sha256(blob).hexdigest(), wasmBytes=len(blob))
         if static:
@@ -90,7 +90,22 @@ def package(source, output, optimizer, static):
                 subprocess.run(["brotli", "-q", "9", "-o", str(br), str(wasm)], check=True)
             revisions["wasmBrotliBytes"] = br.stat().st_size
 
-    shutil.copyfile(script, runtime / script.name)
+    bindings = script.read_text()
+    if "export function bake_lighting(" in bindings:
+        if "wasmModule = module;" not in bindings:
+            raise ValueError("The pinned wasm-bindgen module binding could not be found.")
+        page = page.replace("import init, * as bindings", 'import { createLightingPool } from "./lighting.mjs";\nimport init, * as bindings')
+        page = page.replace(
+            'window.wasmBindings = bindings;',
+            'window.wasmBindings = bindings;\n'
+            f'window.__rswBakeLighting = createLightingPool(bindings.compiledModule, new URL("./{script.name}", import.meta.url).href);',
+        )
+        bindings += "\nexport { wasmModule as compiledModule };\n"
+        integrity = "sha384-" + base64.b64encode(hashlib.sha384(bindings.encode()).digest()).decode()
+        page = re.sub(r'(<link[^>]*href="[^"]*' + re.escape(script.name) + r'"[^>]*integrity=")[^"]+',
+                      lambda match: match[1] + integrity, page)
+    (runtime / "index.html").write_text(page)
+    (runtime / script.name).write_text(bindings)
     # Trunk's HTML also references its favicon and web manifest.
     for pattern in ("rustudio-*.png", "apple-touch-icon.png", "manifest.webmanifest"):
         for asset in source.glob(pattern):

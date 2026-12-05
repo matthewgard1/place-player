@@ -15,7 +15,9 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
 
 function crc32(bytes) {
   let crc = 0xffffffff;
-  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
+  for (let index = 0; index < bytes.length; index++) {
+    crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[index]) & 0xff];
+  }
   return (crc ^ 0xffffffff) >>> 0;
 }
 
@@ -188,6 +190,9 @@ export async function openPlaceZip(file, signal) {
     }
   }
   function install(window, onAssetWarning) {
+    if ([...paths.keys()].some(path => /^lighting\/v1\/[a-f0-9]{64}\.bin$/.test(path))) {
+      window.__rswReadLightingBake = (path) => files.has(path) ? read(path) : null;
+    }
     const bundleUrl = new URL("./__place-zip__/", window.location.href);
     const bundled = Object.fromEntries([...assets].map(([id]) => [id, new URL(id, bundleUrl).href]));
     window.__rswPlaceAssetPaths = JSON.stringify(Object.fromEntries(paths));

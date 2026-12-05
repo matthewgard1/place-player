@@ -9,7 +9,7 @@
   // These are the boot archives from rustudio-core/src/studio_cdn_web.rs.
   // Start the largest three first so they don't serialize behind smaller files.
   const archives = [
-    "content-fonts.zip", "content-textures3.zip", "content-sky.zip", "content-terrain.zip",
+    "content-fonts.zip", "content-textures3.zip", "content-sky.zip", "extracontent-scripts.zip", "content-terrain.zip",
     "studiocontent-models.zip", "content-avatar.zip", "content-sounds.zip",
   ];
   const fetchOriginal = window.fetch.bind(window);
