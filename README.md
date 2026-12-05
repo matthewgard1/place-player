@@ -2,6 +2,21 @@
 
 Play local Roblox place files in a browser, or take repeatable PNG and video captures from a terminal. The browser runs Rustudio’s local game simulation. Roblox-hosted multiplayer, private assets, and full engine parity depend on functionality outside this project.
 
+## Releases
+
+GitHub Actions builds a release when a version tag such as `v1.0.0` or `v1.0.0-rc.1` is pushed. Run **Package and release** from the Actions tab to build private review artifacts without creating a release.
+
+| Release asset | What it contains |
+| --- | --- |
+| `place-player-<version>-web.zip` | Full static website for a regular HTTP server. Unzip into the site root or a subdirectory, then open it by HTTPS or localhost. Serve the `.wasm` file as `application/wasm`. |
+| `place-player-<version>-wasm.zip` | Player-only WASM, its JS bindings, and a browser module to mount the player inside your own UI. See [the embedding guide](EMBEDDING.md). |
+| `place-player-<version>-cli.tar.gz` | Python CLI, camera helper, example shot plan and sample place. Install Rustudio v0.9.1, Python 3.10+ and FFmpeg to run it. |
+| `place-player-<version>-linux-amd64-image.tar.gz` | The ready-to-load Docker capture image. Its version is also published as `ghcr.io/matthewgard1/place-player-capture:<version>`. |
+| `place-player-<version>-source.tar.gz` | Exact application and browser engine source, including the Rustudio submodule. The image uses [upstream Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f). |
+| `SHA256SUMS` | Checksums for all the release downloads. |
+
+Load the downloadable image with `docker load --input place-player-<version>-linux-amd64-image.tar.gz` and use `place-player-capture:<version>` in the capture commands below. The registry image has its own GitHub Packages access setting. The image download follows the repository's release visibility.
+
 ## Browser player
 
 [Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
@@ -42,9 +57,11 @@ The container user is UID 1000. Ensure the mounted output directory is writable 
 
 Pass the exact place bytes and the declarative `shots` array. Optionally pass the selected `fileId`, `versionId`, `operationId` and `inputSha256`. The runner validates the input checksum when supplied. The receipt preserves the IDs and reports per-shot status, MIME, bytes, output SHA-256, input SHA-256, camera, dimensions, engine binary checksum and timings. Reuse `savedShot` in a second job with the new exact place file. Match the viewport in both jobs. A saved spawn or landmark camera locks the viewpoint on a retake.
 
-Felicity’s submission and durable queue can stay in Roblox Preview. A worker adapter can run this command on the materialized file, then upload the returned files and receipts. This version accepts JSON shot specs plus timed key and click inputs. Studio’s natural-language fields, follow cameras, state-event triggers and prompt or tool actions still require the existing renderer. The container is a CLI worker image.
+Felicity’s Roblox Preview Action can route a capture to Studio or Rustudio. Its separate Cloudflare adapter invokes this CLI on the pinned place and returns the media and receipts through the existing Project Files flow. This version accepts JSON shot specs plus timed key and click inputs. Studio’s natural-language fields, follow cameras, state-event triggers and prompt or tool actions still require the existing renderer. The container is a CLI worker image.
 
 ## Build and host
+
+For a local static bundle, use `./scripts/build-web.sh build/static --static` with the toolchain configured below, then serve that directory with a regular static server. The uncompressed WASM exceeds Cloudflare’s per-file static asset limit. For Workers hosting, use the default compressed build and the included Worker.
 
 ```sh
 git clone --recurse-submodules https://github.com/matthewgard1/place-player.git

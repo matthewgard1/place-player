@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the player-only Trunk output as deployable Cloudflare static assets."""
+"""Package the player for Cloudflare or a plain HTTP static host."""
 import argparse
 import base64
 import gzip
@@ -19,10 +19,20 @@ def git(path, *args):
     return subprocess.check_output(["git", "-C", path, *args], text=True).strip()
 
 
-def package(source, output, optimizer):
+def source_revisions():
+    packaged = ROOT / "source-revisions.json"
+    if packaged.is_file():
+        return json.loads(packaged.read_text())
+    return {
+        "project": "https://github.com/matthewgard1/place-player/tree/" + git(ROOT, "rev-parse", "HEAD"),
+        "engine": "https://github.com/matthewgard1/rustudio/tree/" + git(ENGINE, "rev-parse", "HEAD"),
+    }
+
+
+def package(source, output, optimizer, static):
     page = (source / "index.html").read_text()
-    used_wasm = re.search(r"module_or_path: ['\"]/?([^'\"]+\.wasm)['\"]", page)
-    used_js = re.search(r"import init, \* as bindings from ['\"]/?([^'\"]+\.js)['\"]", page)
+    used_wasm = re.search(r"module_or_path: ['\"](?:\./|/)?([^'\"]+\.wasm)['\"]", page)
+    used_js = re.search(r"import init, \* as bindings from ['\"](?:\./|/)?([^'\"]+\.js)['\"]", page)
     if not used_wasm or not used_js:
         raise ValueError("Trunk page did not include one WASM entry and one JS binding module.")
     wasm = source / used_wasm[1]
@@ -49,18 +59,26 @@ def package(source, output, optimizer):
         page = re.sub(r'(<link[^>]*href="[^"]*' + re.escape(used_wasm[1]) + r'"[^>]*integrity=")[^"]+',
                       lambda match: match[1] + integrity, page)
         page = page.replace(used_wasm[1], name)
-        # The source Trunk build uses root-relative module and preload URLs.
-        for filename in (name, script.name):
-            page = page.replace(f"/{filename}", f"/runtime/{filename}")
+        # Trunk emits root-relative URLs. The runtime and its files share a
+        # directory in both distributions, including on subdirectory hosts.
+        for filename in (name, script.name, *[p.name for p in source.glob("rustudio-*.png")]):
+            page = page.replace(f'"/{filename}', f'"./{filename}')
+            page = page.replace(f"'/{filename}", f"'./{filename}")
         page = page.replace("</head>", "<style>#rsw_player{display:none!important}</style></head>")
         (runtime / "index.html").write_text(page)
-        (runtime / (name + ".gz")).write_bytes(gzip.compress(blob, compresslevel=9, mtime=0))
-        br = runtime / (name + ".br")
-        cached_br = source / (wasm.name + ".br")
-        if not optimizer and cached_br.is_file():
-            shutil.copyfile(cached_br, br)
+        revisions = source_revisions()
+        revisions.update(wasmSha256=hashlib.sha256(blob).hexdigest(), wasmBytes=len(blob))
+        if static:
+            (runtime / name).write_bytes(blob)
         else:
-            subprocess.run(["brotli", "-q", "9", "-o", str(br), str(wasm)], check=True)
+            (runtime / (name + ".gz")).write_bytes(gzip.compress(blob, compresslevel=9, mtime=0))
+            br = runtime / (name + ".br")
+            cached_br = source / (wasm.name + ".br")
+            if not optimizer and cached_br.is_file():
+                shutil.copyfile(cached_br, br)
+            else:
+                subprocess.run(["brotli", "-q", "9", "-o", str(br), str(wasm)], check=True)
+            revisions["wasmBrotliBytes"] = br.stat().st_size
 
     shutil.copyfile(script, runtime / script.name)
     # Trunk's HTML also references its favicon and web manifest.
@@ -69,12 +87,6 @@ def package(source, output, optimizer):
             shutil.copyfile(asset, output / asset.name)
             shutil.copyfile(asset, runtime / asset.name)
     shutil.copyfile(ROOT / "LICENSE", output / "GPL-3.0.txt")
-    revisions = {
-        "project": "https://github.com/matthewgard1/place-player/tree/" + git(ROOT, "rev-parse", "HEAD"),
-        "engine": "https://github.com/matthewgard1/rustudio/tree/" + git(ENGINE, "rev-parse", "HEAD"),
-        "wasmSha256": hashlib.sha256(blob).hexdigest(),
-        "wasmBrotliBytes": br.stat().st_size,
-    }
     (output / "source.json").write_text(json.dumps(revisions, indent=2) + "\n")
     print(json.dumps(revisions, indent=2))
 
@@ -84,5 +96,6 @@ if __name__ == "__main__":
     parser.add_argument("trunk_output", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--wasm-opt", help="Path to Binaryen wasm-opt")
+    parser.add_argument("--static", action="store_true", help="Store a regular .wasm file for plain HTTP hosting")
     args = parser.parse_args()
-    package(args.trunk_output, args.destination, args.wasm_opt)
+    package(args.trunk_output, args.destination, args.wasm_opt, args.static)

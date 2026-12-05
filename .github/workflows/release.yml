@@ -1,0 +1,151 @@
+name: Package and release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="$GITHUB_REF_NAME"
+          else
+            version="v0.0.0-dev.$GITHUB_RUN_NUMBER"
+          fi
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a version tag such as v1.0.0 or v1.0.0-rc.1." >&2
+            exit 1
+          fi
+          printf 'name=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+  archives:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Build static WASM player
+        shell: bash
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown
+          scripts/install-release-tools.sh "$RUNNER_TEMP/place-player-toolchain"
+          export PATH="$RUNNER_TEMP/place-player-toolchain/bin:$PATH"
+          export WASI_SDK_PATH="$RUNNER_TEMP/place-player-toolchain/wasi-sdk-34.0-x86_64-linux"
+          export RUSTUP_TOOLCHAIN=1.99.0
+          scripts/build-web.sh build/static --static
+      - name: Package the site, WASM library, CLI and source
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+        run: |
+          python3 scripts/package-release.py "$VERSION" build/static build/release
+          python3 capture/place-capture.py --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: player-archives
+          path: build/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  image:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the Linux capture image
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+        shell: bash
+        run: |
+          docker build --platform linux/amd64 -f capture/Dockerfile -t place-player-capture:"$VERSION" \
+            --label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          image="place-player-capture:$VERSION"
+          cache="$(docker volume create)"
+          capture=""
+          cleanup() {
+            if [[ -n "$capture" ]]; then docker rm -f "$capture" >/dev/null; fi
+            docker volume rm "$cache" >/dev/null
+          }
+          trap cleanup EXIT
+          studio_content="$cache:/home/capture/.local/share/rustudio"
+          docker run --rm -v "$studio_content" --entrypoint /opt/rustudio/rustudio "$image" --install-studio-content
+          capture="$(docker create -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" "$image" \
+            web/sample.rbxlx --job examples/capture.json --output /output)"
+          docker start -a "$capture"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$capture")" = 0
+          mkdir -p build/smoke build/release
+          docker cp "$capture:/output/receipt.json" build/smoke/receipt.json
+          jq -e '.status == "complete" and ([.shots[].mime] == ["image/png","video/mp4","image/png"])' build/smoke/receipt.json
+          docker image save "$image" | gzip -1 > "build/release/place-player-$VERSION-linux-amd64-image.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: capture-image
+          path: build/release/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [version, archives, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish the release and image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.name }}
+        shell: bash
+        run: |
+          if published="$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"; then
+            if [[ "$published" == false ]]; then
+              echo "$VERSION is already published."
+              exit 0
+            fi
+          else
+            flags=()
+            if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "Place Player $VERSION" "${flags[@]}" --notes "Static website, WASM embed library, capture CLI, Linux/AMD64 container and source.
+
+          Container registry: ghcr.io/${GITHUB_REPOSITORY,,}-capture:$VERSION.
+
+          The native container uses [Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f)."
+          fi
+
+          cd release
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-capture:$VERSION"
+          local_image="place-player-capture:$VERSION"
+          docker load --input "place-player-$VERSION-linux-amd64-image.tar.gz"
+          docker tag "$local_image" "$image"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          sha256sum place-player-* > SHA256SUMS
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber place-player-* SHA256SUMS
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false

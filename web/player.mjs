@@ -1,0 +1,136 @@
+const maxFileBytes = 100 * 1024 * 1024;
+const placeExtension = /\.rbxlx?$/i;
+
+function httpUrl(value) {
+  const url = new URL(value, location.href);
+  if (!["https:", "http:"].includes(url.protocol)) throw new Error("Enter an HTTP or HTTPS URL.");
+  return url;
+}
+
+async function fetchPlace(source, signal) {
+  const url = httpUrl(source);
+  let response;
+  try {
+    response = await fetch(url, { signal, credentials: "omit" });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error("Could not read that URL. Its host must allow browser access (CORS).");
+  }
+  if (!response.ok) throw new Error(`The place URL returned HTTP ${response.status}.`);
+  if (Number(response.headers.get("Content-Length")) > maxFileBytes) throw new Error("This place exceeds 100 MB.");
+  const tail = decodeURIComponent(url.pathname.split("/").pop());
+  return new File([await response.blob()], placeExtension.test(tail) ? tail : "place.rbxl");
+}
+
+/**
+ * Mount a player in a container with a height. Keep this module and runtime/
+ * together on the embedding page's origin.
+ */
+export function createPlacePlayer(container, { assets, backend, onStatus, onKeyDown } = {}) {
+  let active;
+  let frame;
+
+  function close() {
+    active?.abort();
+    active = undefined;
+    frame?.remove();
+    frame = undefined;
+  }
+
+  function play(file, signal) {
+    return new Promise((resolve, reject) => {
+      const engine = new URL("./runtime/", import.meta.url);
+      engine.searchParams.set("play", "1");
+      engine.searchParams.set("coreui", "0");
+      if (assets) engine.searchParams.set("assets", httpUrl(assets).href);
+      if (backend) engine.searchParams.set("backend", backend);
+      const gameFrame = document.createElement("iframe");
+      frame = gameFrame;
+      const abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      gameFrame.title = "Rustudio game";
+      gameFrame.style.cssText = "width:100%;height:100%;display:block;border:0";
+      gameFrame.allow = "autoplay; fullscreen";
+      gameFrame.src = engine.href;
+
+      gameFrame.addEventListener("load", () => {
+        const doc = gameFrame.contentDocument;
+        const win = gameFrame.contentWindow;
+        const canvas = doc?.getElementById("rustudio_canvas");
+        const picker = doc?.getElementById("rsw_player_picker");
+        const errorMessage = doc?.getElementById("rsw_player_message");
+        if (!canvas || !picker || !errorMessage) {
+          signal.removeEventListener("abort", abort);
+          reject(new Error("The player could not start. Try refreshing the page."));
+          return;
+        }
+        if (onKeyDown) win.addEventListener("keydown", onKeyDown, { capture: true });
+        let submitted = false;
+        const observer = new MutationObserver(update);
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("The player took too long to start. Try again or check your connection."));
+        }, 120_000);
+        function cleanup() {
+          clearTimeout(timer);
+          observer.disconnect();
+          signal.removeEventListener("abort", cleanup);
+          signal.removeEventListener("abort", abort);
+        }
+        function update() {
+          if (signal.aborted) return;
+          const loading = doc.getElementById("loading_overlay");
+          if (loading?.querySelector(".error-box")) {
+            cleanup();
+            reject(new Error("The graphics engine could not start. Check that WebGPU or WebGL2 is available."));
+            return;
+          }
+          if (!submitted && !loading) {
+            submitted = true;
+            onStatus?.(`Opening ${file.name}…`);
+            const transfer = new win.DataTransfer();
+            transfer.items.add(file);
+            canvas.dispatchEvent(new win.DragEvent("drop", { dataTransfer: transfer, cancelable: true }));
+          }
+          if (submitted && (picker.hidden || errorMessage.textContent)) {
+            cleanup();
+            if (picker.hidden) resolve(canvas);
+            else reject(new Error(errorMessage.textContent));
+          }
+        }
+        signal.addEventListener("abort", cleanup, { once: true });
+        observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"], characterData: true });
+        update();
+      }, { once: true, signal });
+      container.append(gameFrame);
+    });
+  }
+
+  async function open(source) {
+    close();
+    const operation = new AbortController();
+    active = operation;
+    const { signal } = operation;
+    try {
+      const fromUrl = typeof source === "string" || source instanceof URL;
+      onStatus?.(fromUrl ? "Fetching place…" : "Reading place…");
+      const file = fromUrl ? await fetchPlace(source, signal) : source;
+      signal.throwIfAborted();
+      if (!(file instanceof File) || !placeExtension.test(file.name)) {
+        throw new Error("Choose a Roblox place file (.rbxl or .rbxlx).");
+      }
+      if (!file.size || file.size > maxFileBytes) throw new Error("Choose a non-empty place file up to 100 MB.");
+      onStatus?.(`Starting player for ${file.name}…`);
+      return await play(file, signal);
+    } catch (error) {
+      if (active === operation) close();
+      throw error;
+    }
+  }
+
+  return {
+    open,
+    close,
+    get frame() { return frame; },
+  };
+}
