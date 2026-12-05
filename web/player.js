@@ -157,19 +157,22 @@ input.addEventListener("change", () => {
 });
 
 for (const eventName of ["dragenter", "dragover"]) {
-  drop.addEventListener(eventName, (event) => {
+  document.addEventListener(eventName, (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     drop.classList.add("dragging");
   });
 }
-drop.addEventListener("dragleave", (event) => {
-  if (!event.relatedTarget || !drop.contains(event.relatedTarget)) drop.classList.remove("dragging");
+document.addEventListener("dragleave", (event) => {
+  if (!event.relatedTarget) drop.classList.remove("dragging");
 });
-drop.addEventListener("drop", (event) => {
-  event.preventDefault();
+document.addEventListener("drop", (event) => {
   drop.classList.remove("dragging");
-  localFile(event.dataTransfer.files[0]);
+  const transfer = event.dataTransfer;
+  if (!transfer?.files.length && !transfer?.types.includes("Files")) return;
+  event.preventDefault();
+  localFile(transfer.files[0]);
 });
 byId("url-form").addEventListener("submit", (event) => {
   event.preventDefault();

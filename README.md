@@ -21,7 +21,7 @@ Load the downloadable image with `docker load --input place-player-<version>-lin
 
 [Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
 
-Drop a `.rbxl`, `.rbxlx`, or `.zip` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. The centered loading screen shows progress. Press Escape or choose Cancel to return to the picker. Once the game is running, Escape or the top-right menu opens the option to leave and release the renderer and simulation.
+Drop a `.rbxl`, `.rbxlx`, or `.zip` anywhere on the launcher, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. The centered loading screen shows progress. Press Escape or choose Cancel to return to the picker. Once the game is running, Escape or the top-right menu opens the option to leave and release the renderer and simulation.
 
 With the standard Roblox camera, hold the right mouse button and drag to orbit, and scroll to zoom. Left-click works on in-game buttons and prompts that accept clicks. Places can define their own camera and controls.
 
