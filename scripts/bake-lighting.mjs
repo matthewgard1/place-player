@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -62,6 +63,12 @@ async function main() {
 }
 
 main().catch(error => {
+  const exnref = "--experimental-wasm-exnref";
+  if (error instanceof WebAssembly.CompileError && error.message.includes(exnref) && !process.execArgv.includes(exnref)) {
+    const retry = spawnSync(process.execPath, [...process.execArgv, exnref, ...process.argv.slice(1)], { stdio: "inherit" });
+    process.exitCode = retry.status ?? 1;
+    return;
+  }
   console.error(error.message);
   process.exitCode = 1;
 });
