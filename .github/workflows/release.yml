@@ -7,7 +7,7 @@ on:
       - "v*"
 
 concurrency:
-  group: package-${{ github.ref }}
+  group: package-${{ github.ref_type == 'tag' && github.ref || github.run_id }}
   cancel-in-progress: false
 
 permissions:
