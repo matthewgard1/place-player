@@ -1,0 +1,3 @@
+[submodule "engine/rustudio"]
+	path = engine/rustudio
+	url = https://github.com/matthewgard1/rustudio.git

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf7ef">
+  <meta name="description" content="Open a Roblox place file in your browser.">
+  <title>Place Player</title>
+  <link rel="icon" href="/place.svg">
+  <link rel="stylesheet" href="/player.css">
+  <script type="module" src="/player.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="/" class="wordmark"><span class="mark" aria-hidden="true">▶</span> Place Player</a>
+    <nav aria-label="Player information">
+      <a href="/embed.html">Embed</a>
+      <a class="icon-button" href="/license.html" aria-label="License information" title="License information"><span aria-hidden="true">i</span></a>
+    </nav>
+  </header>
+  <main id="launcher">
+    <section class="launcher-card" aria-labelledby="title">
+      <div id="drop" class="drop">
+        <div class="file-art" aria-hidden="true">
+          <span class="spark spark-one">✦</span><span class="spark spark-two">✦</span>
+          <span class="paper"><span>▶</span></span>
+        </div>
+        <h1 id="title">Play a place</h1>
+        <p>Drop a Roblox place file here</p>
+        <div class="choose">
+          <label for="file" aria-hidden="true">Choose a file</label>
+          <input type="file" id="file" accept=".rbxl,.rbxlx" aria-label="Choose a Roblox place file">
+        </div>
+        <p class="formats">.rbxl or .rbxlx</p>
+      </div>
+      <details id="url-options">
+        <summary>Open from a URL</summary>
+        <form id="url-form">
+          <label class="sr-only" for="url">Place URL</label>
+          <input type="text" id="url" inputmode="url" placeholder="https://example.com/place.rbxl" required>
+          <button type="submit">Play</button>
+        </form>
+      </details>
+      <div class="status" id="status-row" hidden>
+        <p id="status" role="status"></p>
+        <button id="cancel" type="button" hidden>Cancel</button>
+      </div>
+    </section>
+    <p class="privacy">Local files stay in this browser.</p>
+  </main>
+  <div id="stage" aria-label="Game viewport"></div>
+  <div class="game-controls" id="controls" hidden>
+    <button class="game-toggle" id="game-menu" aria-expanded="false" aria-controls="game-actions" aria-label="Game menu" title="Game menu (Esc)">•••</button>
+    <nav class="game-actions" id="game-actions" aria-label="Game actions" hidden>
+      <button id="leave" type="button">Leave game</button>
+      <a href="/license.html" target="_blank" rel="noopener" class="icon-button" aria-label="License information" title="License information"><span aria-hidden="true">i</span></a>
+    </nav>
+  </div>
+</body>
+</html>
