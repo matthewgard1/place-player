@@ -173,7 +173,14 @@ def timestamp(path):
     if hasattr(details, "st_birthtime"):
         return details.st_birthtime
     data = subprocess.check_output(["stat", "--format=%w", path], text=True).strip()
-    return datetime.fromisoformat(data).timestamp() if data != "-" else details.st_mtime
+    if data == "-":
+        return details.st_mtime
+    clock, zone = data.rsplit(" ", 1)
+    seconds, _, nanos = clock.partition(".")
+    # GNU stat writes nanoseconds and a separate numeric offset. Python 3.10
+    # rejects that representation in fromisoformat.
+    whole = datetime.strptime(f"{seconds} {zone}", "%Y-%m-%d %H:%M:%S %z")
+    return whole.timestamp() + float(f"0.{nanos}")
 
 
 def write_media(shot, frames, temporary, destination):
