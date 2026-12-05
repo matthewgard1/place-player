@@ -14,6 +14,7 @@
     <h1>Embed a player</h1>
     <p>Use <code>src</code> to preload a place. Leave it out for the built-in drop zone and picker. Relative place URLs resolve from the player, so use a full URL for files hosted on your own site. Cross-origin files and asset manifests need CORS.</p>
     <pre id="example-url"></pre>
+    <p>For a sandboxed embed, allow scripts and same-origin access so the launcher can talk to its runtime. Allow pointer lock for first-person controls.</p>
     <iframe id="demo" title="Embedded sample place" allow="autoplay; fullscreen" loading="lazy"></iframe>
     <h2>Send a file from your page</h2>
     <p>Set <code>parentOrigin</code> to your page’s origin. Once the iframe has loaded, transfer the selected file’s bytes. The file stays in the browser.</p>
