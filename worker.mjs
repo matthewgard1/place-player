@@ -5,7 +5,8 @@ const publicAssetPath = /^\/runtime\/public-assets\/([1-9]\d{0,19})$/;
 async function publicAsset(id) {
   try {
     const metadata = await fetch("https://assetdelivery.roblox.com/v2/assetId/" + id, {
-      redirect: "error"
+      redirect: "manual",
+      headers: { Accept: "application/json" }
     });
     if (!metadata.ok) {
       const status = [401, 403].includes(metadata.status) ? 403 : metadata.status === 404 ? 404 : 502;
