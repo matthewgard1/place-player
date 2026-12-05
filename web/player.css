@@ -85,10 +85,30 @@ summary { width: fit-content; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 0; }
 .status p { font-size: .9rem; overflow-wrap: anywhere; color: var(--muted); }
 .status[data-error] p { color: #922c3f; }
-.status button { border: 0; background: transparent; color: var(--purple); text-decoration: underline; }
 .privacy { text-align: center; color: var(--muted); font-size: .85rem; }
 #stage { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
 #stage iframe { width: 100%; height: 100%; display: block; border: 0; }
+.loading .masthead, .loading #launcher { visibility: hidden; }
+.loading-screen {
+  position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 18px;
+  background: radial-gradient(ellipse at center, #f2e9fb 0%, #fbf7ef 73%);
+}
+.loading-card {
+  width: min(330px, 100%); padding: 28px 20px 20px; border-radius: 28px; text-align: center;
+  background: #fffefa; border: 1px solid #e1d8ed; box-shadow: 0 15px 55px #52377517;
+}
+.loading-icon { position: relative; width: 72px; height: 72px; margin: auto; display: grid; place-items: center; }
+.loading-icon .mark { width: 36px; height: 36px; background: #ede1fc; color: #59338b; }
+.loading-ring {
+  position: absolute; inset: 0; border-radius: 50%; border: 3px solid #e8ddf7;
+  border-top-color: var(--purple); border-right-color: #ad82ec;
+  animation: loading-spin 950ms linear infinite;
+}
+@keyframes loading-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .loading-ring { animation: none; } }
+#loading-status { margin: 18px 0 13px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+#cancel { padding: 6px 12px; border: 1px solid #dfd3ed; border-radius: 10px; color: #59338b; background: var(--lavender); }
+#cancel:hover { background: #e8d9f8; }
 body.playing { background: #14151c; }
 body.playing #stage { pointer-events: auto; visibility: visible; }
 body.playing .masthead, body.playing #launcher { display: none; }

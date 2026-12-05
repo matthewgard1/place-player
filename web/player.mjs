@@ -1,5 +1,10 @@
 const maxFileBytes = 100 * 1024 * 1024;
 const placeExtension = /\.(rbxlx?|zip)$/i;
+const loadingPhases = {
+  "Loading Roblox Studio assets…": "Loading built-in assets…",
+  "Downloading Roblox Studio assets from CDN…": "Loading built-in assets…",
+  "Initializing WebGPU / WebGL2…": "Preparing graphics…",
+};
 
 function httpUrl(value) {
   const url = new URL(value, location.href);
@@ -70,6 +75,7 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
           win.addEventListener("place-player:asset-warning", (event) => onAssetWarning(event.detail));
         }
         let submitted = false;
+        let phase;
         const observer = new MutationObserver(update);
         const timer = setTimeout(() => {
           cleanup();
@@ -88,6 +94,11 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
             cleanup();
             reject(new Error("The graphics engine could not start. Check that WebGPU or WebGL2 is available."));
             return;
+          }
+          const message = loadingPhases[loading?.querySelector(".subtitle")?.textContent.trim()];
+          if (message && message !== phase) {
+            phase = message;
+            onStatus?.(message);
           }
           if (!submitted && !loading) {
             submitted = true;

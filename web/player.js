@@ -5,6 +5,8 @@ const query = new URLSearchParams(location.search);
 const stage = byId("stage");
 const input = byId("file");
 const drop = byId("drop");
+const loadingScreen = byId("loading-screen");
+const cancel = byId("cancel");
 const menu = byId("game-menu");
 const actions = byId("game-actions");
 const assetWarnings = new Map();
@@ -22,10 +24,14 @@ const player = createPlacePlayer(stage, {
 if (query.get("embed") === "1") document.body.classList.add("embed");
 
 function setStatus(message, { pending = false, error = false } = {}) {
-  byId("status").textContent = message;
-  byId("status-row").hidden = !message;
+  const wasPending = !loadingScreen.hidden;
+  document.body.classList.toggle("loading", pending);
+  loadingScreen.hidden = !pending;
+  byId("loading-status").textContent = pending ? message : "";
+  byId("status").textContent = pending ? "" : message;
+  byId("status-row").hidden = pending || !message;
   byId("status-row").toggleAttribute("data-error", error);
-  byId("cancel").hidden = !pending;
+  if (pending && !wasPending) cancel.focus({ preventScroll: true });
 }
 
 function toggleMenu(open, restoreFocus = true) {
@@ -88,10 +94,13 @@ function leave() {
 }
 
 function onEscape(event) {
-  if (event.key !== "Escape" || event.repeat || !document.body.classList.contains("playing")) return;
+  const pending = !loadingScreen.hidden;
+  if (event.key !== "Escape" || event.repeat || (!pending && !document.body.classList.contains("playing"))) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if (!assetReport.hidden) {
+  if (pending) {
+    leave();
+  } else if (!assetReport.hidden) {
     toggleAssetReport(false);
     player.frame?.contentDocument?.getElementById("rustudio_canvas")?.focus();
   } else {
@@ -144,7 +153,7 @@ byId("url-form").addEventListener("submit", (event) => {
   event.preventDefault();
   void open(byId("url").value.trim());
 });
-byId("cancel").addEventListener("click", leave);
+cancel.addEventListener("click", leave);
 byId("leave").addEventListener("click", leave);
 menu.addEventListener("click", () => toggleMenu(actions.hidden));
 assetToggle.addEventListener("click", () => toggleAssetReport(assetReport.hidden));

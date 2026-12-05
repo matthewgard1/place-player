@@ -43,12 +43,18 @@
       </details>
       <div class="status" id="status-row" hidden>
         <p id="status" role="status"></p>
-        <button id="cancel" type="button" hidden>Cancel</button>
       </div>
     </section>
     <p class="privacy">Local files stay in this browser.</p>
   </main>
   <div id="stage" aria-label="Game viewport"></div>
+  <section class="loading-screen" id="loading-screen" aria-label="Place loading" hidden>
+    <div class="loading-card">
+      <div class="loading-icon" aria-hidden="true"><span class="loading-ring"></span><span class="mark">▶</span></div>
+      <p id="loading-status" role="status" aria-atomic="true"></p>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+  </section>
   <div class="game-controls" id="controls" hidden>
     <button class="game-toggle" id="game-menu" aria-expanded="false" aria-controls="game-actions" aria-label="Game menu" title="Game menu (Esc)">•••</button>
     <button class="asset-toggle" id="asset-warnings" type="button" aria-expanded="false" aria-controls="asset-report" hidden>⚠ <span id="asset-count"></span></button>

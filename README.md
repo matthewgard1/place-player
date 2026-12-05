@@ -21,7 +21,7 @@ Load the downloadable image with `docker load --input place-player-<version>-lin
 
 [Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
 
-Drop a `.rbxl`, `.rbxlx`, or `.zip` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. Press Escape or the top-right menu to leave the running game. Leaving releases its renderer and simulation.
+Drop a `.rbxl`, `.rbxlx`, or `.zip` onto the card, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. The centered loading screen shows progress. Press Escape or choose Cancel to return to the picker. Once the game is running, Escape or the top-right menu opens the option to leave and release the renderer and simulation.
 
 See the **Embed** page for a working iframe, URL and file bytes examples. In a URL, use `?embed=1&src=...` for a preloaded place. With `parentOrigin` set to the embedding site’s origin, that window can send an ArrayBuffer with the message shown on the page. Omit `src` to let the user select a file.
 
