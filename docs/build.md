@@ -13,7 +13,7 @@ npx wrangler deploy
 
 Install Trunk, Binaryen 134 and Brotli for the build. The packaging script handles the player-only output, updates the WASM integrity hash, and serves Brotli or gzip through the Worker. The Worker uploads only files under `dist`. The deploy contains the open-source engine and an original sample place. The license page links the exact source revisions.
 
-The browser build pins Rustudio as a submodule. The amd64 capture image checks the digest of the upstream v0.9.1 binary archive.
+The browser build pins Rustudio as a submodule. The amd64 capture image checks the digest of the upstream v0.10.0 binary archive.
 
 ## Updating Rustudio
 

@@ -1,6 +1,6 @@
 FROM ubuntu:22.04 AS engine
-ARG RUSTUDIO_TAG=v0.9.1
-ARG RUSTUDIO_ARCHIVE_SHA256=010320f806784cfd1b6fb1e44f6e73317ddf19b7301e9d860f4ed547ddf41059
+ARG RUSTUDIO_TAG=v0.10.0
+ARG RUSTUDIO_ARCHIVE_SHA256=d1feba24d70875743ec5ef33b448a8afeab73b272b725a91607615c6fd56ae89
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl --fail --location --retry 3 --output /tmp/rustudio.tar.gz \
         "https://github.com/rustudio-org/rustudio/releases/download/${RUSTUDIO_TAG}/rustudio-linux-x86_64.tar.gz" \
@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=engine /opt/rustudio /opt/rustudio
 COPY capture/ /opt/capture/
 ENV PATH="/opt/rustudio:${PATH}" WGPU_BACKEND=vulkan RUSTUDIO_NO_SESSION=1 \
-    XDG_RUNTIME_DIR=/tmp/capture-runtime PLACE_PLAYER_ENGINE_ID=rustudio-v0.9.1
+    XDG_RUNTIME_DIR=/tmp/capture-runtime PLACE_PLAYER_ENGINE_ID=rustudio-v0.10.0
 LABEL org.opencontainers.image.source="https://github.com/matthewgard1/place-player" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 USER capture
