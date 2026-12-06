@@ -116,6 +116,49 @@ jobs:
           done
           docker run --rm --network none -v "$GITHUB_WORKSPACE:/work:ro" --entrypoint python3 "$image" \
             "$fixture/fixture.py" "$proof" --verify "$proof/render-cache/shot-00.png" "$proof/render-empty/shot-00.png"
+
+          docker run --rm -i --network none -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" \
+            --entrypoint sh "$image" -e <<'SHADER_SMOKE'
+          cd /output
+          python3 -c 'import json; spec = json.load(open("/work/examples/capture.json")); spec["shots"] = spec["shots"][:1]; print(json.dumps(spec))' > shot.json
+          export MESA_SHADER_CACHE_SHOW_STATS=true
+          for attempt in 1 2; do
+            sh /opt/capture/prime-shader-cache.sh "primed-cache-$attempt" /work/web/sample.rbxlx shot.json
+            for mode in empty primed; do
+              cache="$PWD/$mode-cache-$attempt"
+              mkdir -p "$cache"
+              MESA_SHADER_CACHE_DIR="$cache" python3 /opt/capture/place-capture.py /work/web/sample.rbxlx \
+                --job shot.json --output "$mode-$attempt" --no-network
+            done
+          done
+          python3 - <<'SHADER_COMPARE'
+          import hashlib
+          import json
+          import re
+          from pathlib import Path
+
+          def capture(path):
+              receipt = json.loads((path / "receipt.json").read_text())
+              assert receipt["status"] == "complete" and receipt["network"] == "disabled", receipt
+              shot = receipt["shots"][0]["receipt"]
+              assert shot["sha256"] == hashlib.sha256((path / "shot-00.png").read_bytes()).hexdigest()
+              log = (path / "shot-00.engine.log").read_text()
+              rows = re.findall(r"disk shader cache:\s+hits\s*=\s*(\d+),\s*misses\s*=\s*(\d+)", log)
+              assert rows, f"Missing Mesa shader-cache statistics from {path}:\n{log}"
+              return shot, sum(int(hit) for hit, _ in rows), sum(int(miss) for _, miss in rows)
+
+          for attempt in (1, 2):
+              empty, empty_hits, empty_misses = capture(Path(f"empty-{attempt}"))
+              primed, primed_hits, primed_misses = capture(Path(f"primed-{attempt}"))
+              for key in ("inputSha256", "renderer", "camera", "sha256"):
+                  assert empty[key] == primed[key], key
+              print(f"Shader cache trial {attempt}: empty {empty_hits} hits / {empty_misses} misses, "
+                    f"{empty['timings']['engineMs']} ms. Primed {primed_hits} hits / {primed_misses} misses, "
+                    f"{primed['timings']['engineMs']} ms. PNG {primed['sha256']}.")
+              assert primed_hits > empty_hits and primed_misses < empty_misses, "Mesa did not reuse the primed cache"
+          SHADER_COMPARE
+          SHADER_SMOKE
+
           docker image save "$image" | gzip -1 > "build/release/place-player-$VERSION-linux-amd64-image.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
