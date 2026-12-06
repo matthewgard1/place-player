@@ -1,6 +1,6 @@
 # Capture runner
 
-Use Python 3.10+, Rustudio 0.9.1 and FFmpeg. On new workers, prefetch engine content once with `rustudio --install-studio-content` or point `RUSTUDIO_STUDIO_DIR` to your own Studio content directory. Keep game-specific assets in a persistent `RUSTUDIO_CACHE_DIR` when you have them.
+Use Python 3.10+, Rustudio 0.10 and FFmpeg. On new workers, prefetch engine content once with `rustudio --install-studio-content` or point `RUSTUDIO_STUDIO_DIR` to your own Studio content directory. Keep game-specific assets in a persistent `RUSTUDIO_CACHE_DIR` when you have them.
 
 ```sh
 python3 capture/place-capture.py web/sample.rbxlx \
@@ -27,6 +27,8 @@ docker run --rm --platform linux/amd64 \
 ```
 
 The container user is UID 1000. Ensure the mounted output directory is writable by that user. The image contains the Rustudio release and software renderer. The named volume keeps Studio content local to the worker.
+
+If the 0.10 content installer repeatedly reports HTTP 429 for legacy textures, prepare the same volume with the `place-player-capture:v0.1.1` image from GitHub Releases or reuse an existing Studio content volume. The 0.9.1 installer uses individual asset lookups and writes the same content format. CI uses that installer for content setup and runs the captures with 0.10.
 
 On native Vulkan adapters that expose the pipeline cache feature, Rustudio can save compiled GPU pipelines between runs. Keep a writable `RUSTUDIO_CACHE_DIR` on the same worker and reuse it across jobs. The driver checks compatibility when it loads the cache.
 

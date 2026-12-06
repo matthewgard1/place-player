@@ -88,7 +88,17 @@ jobs:
           }
           trap cleanup EXIT
           studio_content="$cache:/home/capture/.local/share/rustudio"
-          docker run --rm -v "$studio_content" --entrypoint /opt/rustudio/rustudio "$image" --install-studio-content
+          # The 0.10 batch endpoint can rate-limit optional legacy textures on hosted runners.
+          # The 0.9.1 installer uses individual lookups and writes the same Studio content format.
+          docker build --platform linux/amd64 -f capture/Dockerfile -t place-player-content-installer \
+            --build-arg RUSTUDIO_TAG=v0.9.1 \
+            --build-arg RUSTUDIO_ARCHIVE_SHA256=010320f806784cfd1b6fb1e44f6e73317ddf19b7301e9d860f4ed547ddf41059 .
+          capture="$(docker create -v "$studio_content" --entrypoint /opt/rustudio/rustudio \
+            place-player-content-installer --install-studio-content)"
+          timeout 180s docker start -a "$capture"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$capture")" = 0
+          docker rm "$capture" >/dev/null
+          capture=""
           capture="$(docker create -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" "$image" \
             web/sample.rbxlx --job examples/capture.json --output /output --no-network)"
           docker start -a "$capture" || true
