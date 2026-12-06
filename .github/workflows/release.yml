@@ -90,13 +90,13 @@ jobs:
           studio_content="$cache:/home/capture/.local/share/rustudio"
           docker run --rm -v "$studio_content" --entrypoint /opt/rustudio/rustudio "$image" --install-studio-content
           capture="$(docker create -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" "$image" \
-            web/sample.rbxlx --job examples/capture.json --output /output)"
+            web/sample.rbxlx --job examples/capture.json --output /output --no-network)"
           docker start -a "$capture" || true
           mkdir -p build/smoke build/release
           docker cp "$capture:/output/receipt.json" build/smoke/receipt.json
           jq '{status, shots: [.shots[] | {ordinal, mime, error}]}' build/smoke/receipt.json
           test "$(docker inspect --format '{{.State.ExitCode}}' "$capture")" = 0
-          jq -e '.status == "complete" and ([.shots[].mime] == ["image/png","video/mp4","image/png"]) and .shots[1].receipt.audio' build/smoke/receipt.json
+          jq -e '.status == "complete" and .network == "disabled" and ([.shots[].mime] == ["image/png","video/mp4","image/png"]) and .shots[1].receipt.audio' build/smoke/receipt.json
           docker image save "$image" | gzip -1 > "build/release/place-player-$VERSION-linux-amd64-image.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
