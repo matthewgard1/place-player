@@ -15,6 +15,14 @@ Install Trunk, Binaryen 134 and Brotli for the build. The packaging script handl
 
 The browser build pins Rustudio as a submodule. The amd64 capture image checks the digest of the upstream v0.9.1 binary archive.
 
+## Updating Rustudio
+
+Use a separate checkout of the [engine fork](https://github.com/matthewgard1/rustudio) for engine changes. Fetch `main` from the [upstream repository](https://github.com/rustudio-org/rustudio) and preview the merge against the fork's `main` with `git merge-tree --write-tree origin/main upstream/main` (Git 2.38 or later). Resolve overlap in the fork and keep general engine fixes in small commits that can be sent upstream. The site, library wrapper and asset bundler live here in Place Player.
+
+Build the player against the proposed engine revision. Check the first playable camera, keyboard and mouse, a material that loads online, and the same place offline with that material supplied in its ZIP. Run a fixed-camera native still and a short clip with the same input before changing the capture image. Use the same place hash, camera and output size for the comparisons. Check material grain, brightness and shadows in the decoded frames. Once the checks pass, push the fork revision and update the submodule pin here.
+
+Update the native capture image's upstream tag and archive checksum in `capture/Dockerfile` separately. Felicity's Roblox Preview worker builds and pins its own patched native image in M‑1. Updating this submodule or releasing the website leaves those native versions at their existing pins.
+
 ## Publishing releases
 
 GitHub Actions packages a release when a version tag such as `v1.0.0` is pushed. Run **Package and release** from the Actions tab to generate build artifacts without creating a release.
