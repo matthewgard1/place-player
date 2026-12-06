@@ -1,25 +1,28 @@
 # Place Player
 
-Play local Roblox place files in a browser, or take repeatable PNG and video captures from a terminal. The browser runs Rustudio’s local game simulation. Roblox-hosted multiplayer, private assets, and full engine parity depend on functionality outside this project.
+Drop a Roblox place into your browser for a quick playtest. Check a scene, try a control, or give a coding agent a screenshot or clip from the latest build. The capture runner can reuse a camera and replay a few inputs so you can compare the next build from the same spot.
 
-## Releases
+Rustudio runs and renders the game. Place Player adds the browser launcher, embedding tools, and capture runner. The browser build uses our Rustudio fork. [Rustudio upstream](https://github.com/rustudio-org/rustudio) · [Browser engine fork](https://github.com/matthewgard1/rustudio)
 
-GitHub Actions builds a release when a version tag such as `v1.0.0` or `v1.0.0-rc.1` is pushed. Run **Package and release** from the Actions tab to build private review artifacts without creating a release.
+Lighting, materials, and some gameplay can differ from Roblox Studio. Play sessions are local. For assets the browser can’t fetch, bring them along in the place ZIP.
 
-| Release asset | What it contains |
+## Ways to use it
+
+| What you want to do | What to use |
 | --- | --- |
-| `place-player-<version>-web.zip` | Full static website for a regular HTTP server. Unzip into the site root or a subdirectory, then open it by HTTPS or localhost. Serve the `.wasm` file as `application/wasm`. |
-| `place-player-<version>-wasm.zip` | Player-only WASM, its JS bindings, a direct canvas module, and an iframe wrapper. See [the embedding guide](EMBEDDING.md). |
-| `place-player-<version>-cli.tar.gz` | Python CLI, camera helper, example shot plan and sample place. Install Rustudio v0.9.1, Python 3.10+ and FFmpeg to run it. |
-| `place-player-<version>-linux-amd64-image.tar.gz` | The ready-to-load Docker capture image. Its version is also published as `ghcr.io/matthewgard1/place-player-capture:<version>`. |
-| `place-player-<version>-source.tar.gz` | Exact application and browser engine source, including the Rustudio submodule. The image uses [upstream Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f). |
-| `SHA256SUMS` | Checksums for all the release downloads. |
+| Play a build right now | [Open the hosted player](https://place-player.ga1.workers.dev/) and drop in an `.rbxl`, `.rbxlx`, or ZIP. |
+| Host your own copy of the site | `place-player-<version>-web.zip` has the complete static site. Unzip it into your web root or a subdirectory. Serve it over HTTPS or localhost and serve `.wasm` as `application/wasm`. |
+| Add a player to your app | `place-player-<version>-wasm.zip` includes the JavaScript and WASM, a direct canvas API, and an iframe wrapper. [Embedding guide](EMBEDDING.md) · [Live iframe examples](https://place-player.ga1.workers.dev/embed.html) |
+| Capture from a terminal | `place-player-<version>-cli.tar.gz` includes the Python CLI, camera helper, sample place, and shot plan. Use it for screenshots, clips, or game audio with Rustudio v0.9.1, Python 3.10+, and FFmpeg. |
+| Run capture jobs in CI or an agent loop | `place-player-<version>-linux-amd64-image.tar.gz` is the ready-to-load Docker image. Give it a place and a JSON shot plan to get back media and a receipt. |
 
-Load the downloadable image with `docker load --input place-player-<version>-linux-amd64-image.tar.gz` and use `place-player-capture:<version>` in the capture commands below. The registry image has its own GitHub Packages access setting. The image download follows the repository's release visibility.
+The release includes downloads, `SHA256SUMS`, and the matching application and browser engine source archive. [GitHub Releases](https://github.com/matthewgard1/place-player/releases/latest)
+
+The capture image uses upstream Rustudio v0.9.1. [Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f)
+
+Load the image with `docker load --input place-player-<version>-linux-amd64-image.tar.gz` and use `place-player-capture:<version>` in the capture commands below. If you have access to the registry package, you can also pull `ghcr.io/matthewgard1/place-player-capture:<version>`.
 
 ## Browser player
-
-[Open the development site](https://place-player.ga1.workers.dev/) · [Try the iframe examples](https://place-player.ga1.workers.dev/embed.html)
 
 Drop a `.rbxl`, `.rbxlx`, or `.zip` anywhere on the launcher, use the native picker, or open a URL. The launcher loads before WebAssembly. The selected file stays in your browser. The centered loading screen shows progress. Press Escape or choose Cancel to return to the picker. Once the game is running, Escape or the top-right menu opens the option to leave and release the renderer and simulation.
 
@@ -27,7 +30,7 @@ With the standard Roblox camera, hold the right mouse button and drag to orbit, 
 
 See the **Embed** page for a working iframe, URL and file bytes examples. In a URL, use `?embed=1&src=...` for a preloaded place. With `parentOrigin` set to the embedding site’s origin, that window can send an ArrayBuffer with the message shown on the page. Omit `src` to let the user select a file.
 
-The hosted Worker looks up public Roblox asset IDs anonymously and streams the assets directly from Roblox’s CDN. The warning button lists IDs that could not load. Copy the report to identify assets to supply.
+The hosted player looks up public Roblox asset IDs and downloads the available assets from Roblox’s CDN. The warning button lists IDs that could not load. Copy the report to identify assets to supply.
 
 ### Bundle a place with its assets
 
@@ -114,6 +117,10 @@ npx wrangler deploy
 
 Install Trunk, Binaryen 134 and Brotli for the build. The packaging script handles the player-only output, updates the WASM integrity hash, and serves Brotli or gzip through the Worker. The Worker uploads only files under `dist`. The deploy contains the open-source engine and an original sample place. The license page links the exact source revisions.
 
-The launcher, embed examples, capture interface and deployments live here. Rustudio stays pinned as a submodule of a public fork. Keep engine changes small in the fork so they can be proposed upstream. The browser uses the fork revision. The amd64 CLI container pins the upstream v0.9.1 binary and checks its release archive digest.
+The browser build pins Rustudio as a submodule. The amd64 capture image checks the digest of the upstream v0.9.1 binary archive.
+
+## Publishing releases
+
+GitHub Actions packages a release when a version tag such as `v1.0.0` is pushed. Run **Package and release** from the Actions tab to generate build artifacts without creating a release.
 
 Licensed GPL-3.0-only. See [LICENSE](LICENSE) and the engine’s upstream license and credits.
