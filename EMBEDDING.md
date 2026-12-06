@@ -1,5 +1,36 @@
 # Embed Place Player from JavaScript
 
+## Mount on a canvas
+
+Import `player-canvas.mjs` from the WASM library ZIP. Keep its sibling `runtime/` directory and `place-zip.mjs` alongside it. This entry point runs in the document that owns the canvas, including an existing sandboxed Felicity Face. Give the connected canvas an explicit CSS width and height.
+
+```js
+import { mountPlacePlayer } from "./place-player/player-canvas.mjs";
+
+const player = await mountPlacePlayer(canvas, {
+  wasmBytes,      // ArrayBuffer, Uint8Array or WebAssembly.Module from the host
+  studioContent,  // Bytes of studio-boot.pack.gz from the host
+  backend: "webgl",
+  onStatus: (message) => { status.textContent = message; },
+});
+await player.open({ name: "scene.zip", bytes: placeBytes });
+player.focus();
+// Call on unmount or when closing the player.
+player.dispose();
+```
+
+The module also exports `wasmUrl` for hosts that can request the versioned binary. The direct player accepts the bytes of a `.rbxl`, `.rbxlx`, or bundled ZIP. It also accepts a browser `File`. Open can replace a place on the mounted canvas. Dispose releases the viewport, input handlers, and game, and the same document can mount a new player. Mount one player at a time per document.
+
+For Felicity, serve the published JavaScript modules through the approved Face library path. Keep the current Face sandbox and feed it the pinned engine, Studio boot pack, and exact Project File bytes through a host-owned transport. The Face does not need network fetches, nested frames, workers, browser storage, or pointer lock. Use drag camera controls. ZIPs can supply game assets and pre-baked lighting. On a bake miss, the direct player computes lighting on its thread.
+
+The release contains the player code and WASM. Prepare the Studio boot pack from content available to your host. From the pinned Rustudio engine source, run:
+
+```sh
+python3 scripts/build-web-bundle.py --player-only --studio-dir /path/to/studio --out-dir /path/to/host-assets
+```
+
+## Mount the iframe wrapper
+
 Unzip the WASM library into a directory served from the same origin as your page. Keep `player.mjs` beside `runtime/`. The library includes the player runtime and its JavaScript bindings. Your page supplies the controls and the size of the viewport.
 
 ```html

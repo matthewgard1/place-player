@@ -224,5 +224,18 @@ export async function openPlaceZip(file, signal) {
     };
   }
 
-  return { place: new File([await read(place)], place), install };
+  async function canvasAssets(onAssetWarning) {
+    const contents = Object.create(null);
+    for (const [path, id] of paths) {
+      signal.throwIfAborted();
+      try {
+        contents[path] = await read(path);
+      } catch (error) {
+        if (signal.aborted) throw error;
+        onAssetWarning?.({ id, path, message: "Could not read this asset from the ZIP." });
+      }
+    }
+    return { contents, ids: Object.fromEntries(assets), paths: Object.fromEntries(paths) };
+  }
+  return { place: new File([await read(place)], place), install, canvasAssets };
 }

@@ -60,6 +60,10 @@ def package(source, output, optimizer, static):
             wasm = optimized
         blob = wasm.read_bytes()
         name = f"rustudio-player-{hashlib.sha256(blob).hexdigest()[:16]}.wasm"
+        canvas_module = output / "player-canvas.mjs"
+        canvas_module.write_text(canvas_module.read_text()
+                                 .replace("__PLACE_PLAYER_BINDINGS__.js", script.name)
+                                 .replace("__PLACE_PLAYER_WASM__.wasm", name))
         integrity = "sha384-" + base64.b64encode(hashlib.sha384(blob).digest()).decode()
         page = re.sub(r'(<link[^>]*href="[^"]*' + re.escape(used_wasm[1]) + r'"[^>]*integrity=")[^"]+',
                       lambda match: match[1] + integrity, page)

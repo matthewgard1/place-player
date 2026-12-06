@@ -9,7 +9,7 @@ GitHub Actions builds a release when a version tag such as `v1.0.0` or `v1.0.0-r
 | Release asset | What it contains |
 | --- | --- |
 | `place-player-<version>-web.zip` | Full static website for a regular HTTP server. Unzip into the site root or a subdirectory, then open it by HTTPS or localhost. Serve the `.wasm` file as `application/wasm`. |
-| `place-player-<version>-wasm.zip` | Player-only WASM, its JS bindings, and a browser module to mount the player inside your own UI. See [the embedding guide](EMBEDDING.md). |
+| `place-player-<version>-wasm.zip` | Player-only WASM, its JS bindings, a direct canvas module, and an iframe wrapper. See [the embedding guide](EMBEDDING.md). |
 | `place-player-<version>-cli.tar.gz` | Python CLI, camera helper, example shot plan and sample place. Install Rustudio v0.9.1, Python 3.10+ and FFmpeg to run it. |
 | `place-player-<version>-linux-amd64-image.tar.gz` | The ready-to-load Docker capture image. Its version is also published as `ghcr.io/matthewgard1/place-player-capture:<version>`. |
 | `place-player-<version>-source.tar.gz` | Exact application and browser engine source, including the Rustudio submodule. The image uses [upstream Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f). |
