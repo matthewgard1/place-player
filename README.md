@@ -91,6 +91,8 @@ The container user is UID 1000. Ensure the mounted output directory is writable 
 
 Add `--no-network` to a capture command to block new network sockets for Rustudio, FFmpeg, and their descendants. The flag requires Linux and `libseccomp.so.2`, which the capture image includes. Prepare the Studio content and game asset cache before running the job. The receipt records `"network": "disabled"` when the restriction is active.
 
+For an offline custom asset check, run `python3 examples/offline-assets/fixture.py build/offline-assets` from the source checkout. This generates a player ZIP and a Rustudio cache with the same custom decal. Capture `examples/offline-assets/place.rbxlx` using its `capture.json`. Set `RUSTUDIO_CACHE_DIR` to the generated `build/offline-assets/cache` directory for the first render, and to an empty directory for the control. The checker should appear only in the first PNG. CI checks both renders with Docker networking disabled. The browser player can open the generated ZIP directly.
+
 ### Felicity job handoff
 
 Pass the exact place bytes and the declarative `shots` array. Optionally pass the selected `fileId`, `versionId`, `operationId` and `inputSha256`. The runner validates the input checksum when supplied. The receipt preserves the IDs and reports per-shot status, MIME, bytes, output SHA-256, input SHA-256, camera, dimensions, engine binary checksum and timings. Reuse `savedShot` in a second job with the new exact place file. Match the viewport in both jobs. A saved spawn or landmark camera locks the viewpoint on a retake.

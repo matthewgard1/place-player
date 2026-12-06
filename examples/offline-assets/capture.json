@@ -1,0 +1,12 @@
+{
+  "viewport": [320, 240],
+  "shots": [
+    {
+      "context": "edit",
+      "mode": "fixed",
+      "media": "still",
+      "camera": { "eye": [0, 4, -8], "target": [0, 4, 0], "verticalFov": 70 },
+      "after": 1
+    }
+  ]
+}

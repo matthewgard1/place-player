@@ -97,6 +97,25 @@ jobs:
           jq '{status, shots: [.shots[] | {ordinal, mime, error}]}' build/smoke/receipt.json
           test "$(docker inspect --format '{{.State.ExitCode}}' "$capture")" = 0
           jq -e '.status == "complete" and .network == "disabled" and ([.shots[].mime] == ["image/png","video/mp4","image/png"]) and .shots[1].receipt.audio' build/smoke/receipt.json
+          docker rm "$capture" >/dev/null
+          capture=""
+
+          fixture=examples/offline-assets
+          proof=build/smoke/offline-assets
+          python3 "$fixture/fixture.py" "$proof"
+          for mode in cache empty; do
+            mkdir -p "$proof/$mode"
+            capture="$(docker create --network none -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" \
+              -e "RUSTUDIO_CACHE_DIR=/work/$proof/$mode" "$image" \
+              "$fixture/place.rbxlx" --job "$fixture/capture.json" --output /output --no-network)"
+            docker start -a "$capture" || true
+            docker cp "$capture:/output" "$proof/render-$mode"
+            jq -e '.status == "complete" and .network == "disabled"' "$proof/render-$mode/receipt.json"
+            docker rm "$capture" >/dev/null
+            capture=""
+          done
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/work:ro" --entrypoint python3 "$image" \
+            "$fixture/fixture.py" "$proof" --verify "$proof/render-cache/shot-00.png" "$proof/render-empty/shot-00.png"
           docker image save "$image" | gzip -1 > "build/release/place-player-$VERSION-linux-amd64-image.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
