@@ -45,7 +45,7 @@ assets.json
 - A place can reference a bundled file directly with `rbxasset://assets/footsteps.ogg` or `./assets/footsteps.ogg` in supported content properties. Bundled filenames are case-sensitive.
 - Use a standard unencrypted ZIP, up to 100 MB compressed and 250 MB expanded, with up to 100 MB per file.
 
-For a separate asset host, pass the `assets` URL to a JSON mapping such as `{"12345":"./mesh.bin"}`. Its URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. After you open a place, the player downloads its required Studio content from Roblox’s CDN alongside the engine and reuses it on later runs.
+For a separate asset host, pass the `assets` URL to a JSON mapping such as `{"12345":"./mesh.bin"}`. Its URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. The player stores Studio archives in browser Cache Storage and checks for a new Studio version after seven days. On repeat opens, it prepares the same assets from disk. If the version check fails, it can reuse a complete cached set. Clearing site data also clears the player cache.
 
 ### Pre-bake lighting for a place ZIP
 

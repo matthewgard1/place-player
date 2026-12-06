@@ -1,8 +1,10 @@
 const maxFileBytes = 100 * 1024 * 1024;
 const placeExtension = /\.(rbxlx?|zip)$/i;
 const loadingPhases = {
-  "Loading Roblox Studio assets…": "Loading built-in assets…",
-  "Downloading Roblox Studio assets from CDN…": "Loading built-in assets…",
+  "Loading Roblox Studio assets…": "Preparing built-in assets…",
+  "Downloading Roblox Studio assets from CDN…": "Preparing built-in assets…",
+  "Preparing cached built-in assets…": "Preparing cached built-in assets…",
+  "Downloading built-in assets…": "Downloading built-in assets…",
   "Initializing WebGPU / WebGL2…": "Preparing graphics…",
 };
 

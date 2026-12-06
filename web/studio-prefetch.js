@@ -1,11 +1,14 @@
-// Overlap the player's first Studio content download with WASM initialization.
+// Reuse cached Studio content and overlap downloads with WASM initialization.
 (() => {
   const bootPack = window.__rswBootPack;
-  if (new URLSearchParams(location.search).get("play") !== "1" || !bootPack ||
-      !window.caches || navigator.connection?.saveData) return;
+  if (new URLSearchParams(location.search).get("play") !== "1" || !bootPack) return;
 
   const versionUrl = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64";
   const cacheName = "rustudio-studio-cdn-v1";
+  const versionKey = new URL("./__studio-version-v1", location.href).href;
+  const versionLifetime = 7 * 24 * 60 * 60 * 1000;
+  const retryDelay = 60 * 60 * 1000;
+  const studioCdn = "https://setup.rbxcdn.com";
   // These are the boot archives from rustudio-core/src/studio_cdn_web.rs.
   // Start the largest three first so they don't serialize behind smaller files.
   const archives = [
@@ -15,8 +18,8 @@
   const fetchOriginal = window.fetch.bind(window);
   const pending = new Map();
   const cancel = new AbortController();
+  const packResponse = window.__rswBootPackResponse;
   let cache;
-  let versionResponse;
 
   window.addEventListener("pagehide", () => cancel.abort(), { once: true });
 
@@ -25,16 +28,81 @@
     return response.status === 200 ? response : null;
   }
 
+  function archiveUrl(version, name) {
+    return `${studioCdn}/${version}-${name}`;
+  }
+
+  function isVersion(value) {
+    return typeof value === "string" && /^version-[a-z0-9]+$/i.test(value);
+  }
+
+  async function selectVersion() {
+    if (await bootPack || !window.caches || cancel.signal.aborted) return null;
+    cache = await caches.open(cacheName);
+    const saved = await cache.match(versionKey).then(response => response?.json()).catch(() => null);
+    const urls = new Set((await cache.keys()).map(request => request.url));
+    const complete = (version) => isVersion(version) &&
+      archives.every(name => urls.has(archiveUrl(version, name))) &&
+      urls.has(`${studioCdn}/__extracted/${version}/ReflectionMetadata.xml`);
+    const now = Date.now();
+    const remember = (version, nextCheck) => {
+      void cache.put(versionKey, Response.json({ version, nextCheck })).catch(() => {});
+    };
+    const fallback = [saved?.version, ...[...urls].reverse().map(url =>
+      /^https:\/\/setup\.rbxcdn\.com\/(version-[a-z0-9]+)-content-fonts\.zip$/i.exec(url)?.[1]
+    )].find(complete);
+
+    if (fallback && !isVersion(saved?.version)) {
+      // Adopt the complete set created by older Place Player builds.
+      remember(fallback, now + versionLifetime);
+      return { version: fallback, cached: true };
+    }
+    if (isVersion(saved?.version) && saved.nextCheck > now) {
+      const version = fallback ?? saved.version;
+      return { version, cached: complete(version) };
+    }
+
+    const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(4000)]);
+    try {
+      const response = await download(versionUrl, "auto", signal);
+      const version = (await response?.json())?.clientVersionUpload;
+      if (isVersion(version)) {
+        const cached = complete(version);
+        // Keep the previous complete set available until the new one has downloaded.
+        if (cached || !fallback) remember(version, now + versionLifetime);
+        return { version, cached };
+      }
+    } catch {
+      // An offline browser can still use a complete older version.
+    }
+    if (!fallback) return null;
+    remember(fallback, now + retryDelay);
+    return { version: fallback, cached: true };
+  }
+
+  const versionChoice = selectVersion().catch(() => null);
+
   window.fetch = async (input, init) => {
+    // The engine retries the optional local pack after the HTML probe.
+    if (input === "./studio-boot.pack.gz" && init === undefined && packResponse) {
+      const response = await packResponse.catch(() => null);
+      if (response?.status === 404) return new Response(null, { status: 404 });
+    }
     // Join only Rustudio's plain CDN GETs. Range requests, other services and
     // requests with custom options still use their own network request.
     if (init === undefined && input instanceof Request && input.method === "GET" &&
         input.credentials === "same-origin" && input.cache === "default" &&
         input.mode === "cors" && input.redirect === "follow" && !input.integrity &&
         !input.signal.aborted && input.headers.keys().next().done) {
-      if (input.url === versionUrl && versionResponse) {
-        const response = await versionResponse;
-        if (response) return response.clone();
+      if (input.url === versionUrl) {
+        const selected = await versionChoice;
+        if (selected) {
+          const subtitle = document.querySelector("#loading_overlay .subtitle");
+          if (subtitle?.textContent === "Downloading Roblox Studio assets from CDN…") {
+            subtitle.textContent = selected.cached ? "Preparing cached built-in assets…" : "Downloading built-in assets…";
+          }
+          return Response.json({ clientVersionUpload: selected.version });
+        }
       }
       const archive = pending.get(input.url);
       if (archive) {
@@ -47,22 +115,14 @@
   };
 
   async function prefetch() {
-    // Rustudio consumes this same promise. A host-provided boot pack takes
-    // precedence, even if loading it costs more than a network round trip.
-    if (await bootPack || cancel.signal.aborted) return;
-    cache = await caches.open(cacheName);
-    const versionSignal = AbortSignal.any([cancel.signal, AbortSignal.timeout(4000)]);
-    versionResponse = download(versionUrl, "auto", versionSignal).catch(() => null);
-    const response = await versionResponse;
-    if (!response) return;
-    const { clientVersionUpload: version } = await response.clone().json();
-    if (typeof version !== "string" || !/^version-[a-z0-9]+$/i.test(version)) return;
+    const selected = await versionChoice;
+    if (!selected || selected.cached || navigator.connection?.saveData || cancel.signal.aborted) return;
 
     // Stream into Rustudio's cache without holding ZIP contents in JS memory.
     // Three lanes keep download concurrency bounded.
     const lanes = Array.from({ length: 3 }, () => Promise.resolve());
     for (const [index, name] of archives.entries()) {
-      const url = `https://setup.rbxcdn.com/${version}-${name}`;
+      const url = archiveUrl(selected.version, name);
       const lane = index % lanes.length;
       const work = lanes[lane].then(async () => {
         const cached = await cache.match(url);

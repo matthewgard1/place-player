@@ -71,6 +71,8 @@ def package(source, output, optimizer, static):
             page = page.replace(f"'/{filename}", f"'./{filename}")
         page = page.replace('fetch("./__rbx_health", { cache: "no-store" })',
                             'Promise.resolve(new Response(null, { status: 404 }))')
+        page = page.replace('window.__rswBootPack = fetch("./studio-boot.pack.gz")',
+                            'window.__rswBootPack = (window.__rswBootPackResponse = fetch("./studio-boot.pack.gz"))')
         relay = "false" if static else "true"
         page = page.replace("</head>",
                             '<style>#rsw_player{display:none!important}</style>'
