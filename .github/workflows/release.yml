@@ -196,6 +196,9 @@ jobs:
       contents: write
       packages: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: release
@@ -214,12 +217,13 @@ jobs:
           else
             flags=()
             if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+            native_tag="$(sed -n 's/^ARG RUSTUDIO_TAG=//p' capture/Dockerfile)"
             gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
               --title "Place Player $VERSION" "${flags[@]}" --notes "Static website, WASM embed library, capture CLI, Linux/AMD64 container and source.
 
           Container registry: ghcr.io/${GITHUB_REPOSITORY,,}-capture:$VERSION.
 
-          The native container uses [Rustudio v0.9.1 source](https://github.com/rustudio-org/rustudio/tree/5bc50651cd6df369417ddfc5c9c660c038bd808f)."
+          The native container uses [Rustudio $native_tag source](https://github.com/rustudio-org/rustudio/tree/$native_tag)."
           fi
 
           cd release
