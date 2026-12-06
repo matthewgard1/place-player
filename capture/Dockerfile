@@ -11,7 +11,7 @@ RUN curl --fail --location --retry 3 --output /tmp/rustudio.tar.gz \
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates ffmpeg fonts-dejavu-core libasound2 libegl1 libgl1 libudev1 \
-      libvulkan1 libwayland-client0 libx11-6 libxcursor1 libxi6 libxkbcommon0 \
+      libseccomp2 libvulkan1 libwayland-client0 libx11-6 libxcursor1 libxi6 libxkbcommon0 \
       libxrandr2 mesa-vulkan-drivers python3 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 1000 capture && useradd -m -u 1000 -g capture capture \

@@ -34,7 +34,7 @@ async function fetchPlace(source, signal) {
  * Mount a player in a container with a height. Keep this module and runtime/
  * together on the embedding page's origin.
  */
-export function createPlacePlayer(container, { assets, backend, onStatus, onKeyDown, onAssetWarning } = {}) {
+export function createPlacePlayer(container, { assets, backend, offline = false, onStatus, onKeyDown, onAssetWarning } = {}) {
   let active;
   let frame;
 
@@ -56,7 +56,8 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
       const engine = new URL("./runtime/", import.meta.url);
       engine.searchParams.set("play", "1");
       engine.searchParams.set("coreui", "0");
-      if (assets) engine.searchParams.set("assets", httpUrl(assets).href);
+      if (offline) engine.searchParams.set("offline", "1");
+      else if (assets) engine.searchParams.set("assets", httpUrl(assets).href);
       if (backend) engine.searchParams.set("backend", backend);
       const gameFrame = document.createElement("iframe");
       frame = gameFrame;
@@ -67,9 +68,15 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
       gameFrame.allow = "autoplay; fullscreen";
       gameFrame.src = engine.href;
 
-      gameFrame.addEventListener("load", () => {
+      gameFrame.addEventListener("load", async () => {
         const doc = gameFrame.contentDocument;
         const win = gameFrame.contentWindow;
+        if (offline && !await win?.__rswOfflineStudio) {
+          signal.removeEventListener("abort", abort);
+          reject(new Error("Built-in assets aren’t cached. Open a place once with networking enabled, then retry."));
+          return;
+        }
+        if (signal.aborted) return;
         const canvas = doc?.getElementById("rustudio_canvas");
         const picker = doc?.getElementById("rsw_player_picker");
         const errorMessage = doc?.getElementById("rsw_player_message");
@@ -143,6 +150,7 @@ export function createPlacePlayer(container, { assets, backend, onStatus, onKeyD
     const { signal } = operation;
     try {
       const fromUrl = typeof source === "string" || source instanceof URL;
+      if (offline && fromUrl) throw new Error("Networking is disabled. Drop a local place or ZIP file to play.");
       onStatus?.(fromUrl ? "Fetching place…" : "Reading place…");
       let file = fromUrl ? await fetchPlace(source, signal) : source;
       signal.throwIfAborted();

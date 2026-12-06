@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Run a declarative place capture job and write a media receipt."""
 import argparse
+import ctypes
 from datetime import datetime
+import errno
 import hashlib
 import json
 import math
@@ -11,6 +13,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -20,6 +23,39 @@ CAMERA_PREFIX = "PLACE_PLAYER_CAMERA "
 EDIT_FOV = 70
 MIME = {"still": "image/png", "clip": "video/mp4", "audio": "audio/mp4"}
 EXTENSION = {"still": ".png", "clip": ".mp4", "audio": ".m4a"}
+
+
+def disable_network():
+    if sys.platform != "linux":
+        raise ValueError("--no-network requires Linux. Use the capture container on other platforms.")
+    try:
+        seccomp = ctypes.CDLL("libseccomp.so.2")
+    except OSError as error:
+        raise ValueError("--no-network requires libseccomp.so.2.") from error
+    seccomp.seccomp_init.argtypes = [ctypes.c_uint32]
+    seccomp.seccomp_init.restype = ctypes.c_void_p
+    seccomp.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+    seccomp.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+    seccomp.seccomp_load.argtypes = [ctypes.c_void_p]
+    seccomp.seccomp_release.argtypes = [ctypes.c_void_p]
+    seccomp.seccomp_release.restype = None
+    allow = 0x7fff0000  # SCMP_ACT_ALLOW
+    deny = 0x00050000 | errno.EPERM  # SCMP_ACT_ERRNO(EPERM)
+    context = seccomp.seccomp_init(allow)
+    if not context:
+        raise ValueError("Could not initialize the network restriction.")
+    try:
+        # The filter is inherited by Rustudio, FFmpeg and their descendants.
+        # io_uring can create sockets without going through the socket syscall.
+        for syscall in (b"socket", b"io_uring_setup"):
+            syscall_number = seccomp.seccomp_syscall_resolve_name(syscall)
+            if syscall_number < 0 or seccomp.seccomp_rule_add(context, deny, syscall_number, 0) != 0:
+                raise ValueError("Could not configure the network restriction.")
+        if seccomp.seccomp_load(context) != 0:
+            raise ValueError("Could not enforce the network restriction.")
+    finally:
+        seccomp.seccomp_release(context)
+    os.environ["RUSTUDIO_OFFLINE"] = "1"
 
 
 def digest(path):
@@ -332,6 +368,8 @@ def job(args):
     status = "complete" if success == len(results) else "partial" if success else "failed"
     result = {key: spec[key] for key in ("fileId", "versionId", "operationId") if key in spec}
     result.update(status=status, inputSha256=input_sha, renderer=engine, shots=results)
+    if args.no_network:
+        result["network"] = "disabled"
     atomic_json(args.output / "receipt.json", result)
     print(json.dumps({"status": status, "receipt": str(args.output / "receipt.json")}))
     return 0 if status == "complete" else 1
@@ -343,10 +381,13 @@ def main():
     parser.add_argument("--job", type=Path, required=True, help="JSON capture job")
     parser.add_argument("--output", type=Path, required=True, help="Directory for media and receipt.json")
     parser.add_argument("--engine", default="rustudio", help="Rustudio executable or PATH name")
+    parser.add_argument("--no-network", action="store_true", help="Block network access for the capture and its subprocesses (Linux)")
     args = parser.parse_args()
     args.place = args.place.resolve()
     args.output = args.output.resolve()
     try:
+        if args.no_network:
+            disable_network()
         return job(args)
     except (ValueError, OSError) as error:
         parser.exit(2, f"Capture job failed: {error}\n")

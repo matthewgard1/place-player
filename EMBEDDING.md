@@ -40,6 +40,7 @@ Unzip the WASM library into a directory served from the same origin as your page
 - `focus()` hands keyboard input back to the running game. Call it after opening a place or after closing your own menus.
 - `frame` is the current iframe, if mounted. Optional `onKeyDown` receives keyboard events inside it.
 - Pass `assets` as a URL to a JSON mapping of Roblox asset IDs to URLs. Cross-origin places and assets must allow browser reads with CORS. The static library uses this manifest for external IDs. You can pass `onAssetWarning({ id, path, message })` to display unresolved asset warnings in your own UI. `path` is present for unreadable bundled files.
+- Set `offline: true` in `createPlacePlayer` or add `offline=1` to the hosted iframe URL to disable game network requests. Open a place with networking enabled once on the same origin to populate the built-in assets cache. Then supply a `File` or send place bytes to the iframe. Put game assets in the ZIP. The browser still loads the player files from their host.
 - Serve `.wasm` as `application/wasm`. Use HTTPS or localhost for graphics support. For a player hosted on another origin, use the website's iframe integration.
 
 For a custom fullscreen button, call `requestFullscreen()` on the player element from its click handler and `document.exitFullscreen()` to return. Use `:fullscreen` to resize your viewport if it has a fixed height. Call `player.focus()` after the transition. For the hosted iframe, add `allow="fullscreen"` to enable its built-in button.

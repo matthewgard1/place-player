@@ -2,6 +2,7 @@ import { createPlacePlayer } from "./player.mjs";
 
 const byId = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
+const offline = query.get("offline") === "1";
 const stage = byId("stage");
 const input = byId("file");
 const drop = byId("drop");
@@ -17,12 +18,17 @@ let requestVersion = 0;
 const player = createPlacePlayer(stage, {
   assets: query.get("assets"),
   backend: query.get("backend"),
+  offline,
   onStatus: (message) => setStatus(message, { pending: true }),
   onKeyDown: onEscape,
   onAssetWarning: addAssetWarning,
 });
 
 if (query.get("embed") === "1") document.body.classList.add("embed");
+if (offline) {
+  byId("url-options").hidden = true;
+  byId("privacy").textContent = "Networking disabled. Open a local file.";
+}
 fullscreen.hidden = !document.fullscreenEnabled;
 
 function updateFullscreen() {

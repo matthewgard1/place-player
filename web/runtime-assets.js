@@ -1,6 +1,7 @@
 /* Anonymous public asset delivery for the packaged player. */
 (() => {
   const relay = document.currentScript.dataset.relay === "true";
+  const offline = window.__rswOffline;
   const locations = new Map();
   const warned = new Set();
   const encoder = new TextEncoder();
@@ -63,12 +64,16 @@
     if (method !== "GET" || cookie || csrf) return result(403);
     const url = new URL(value);
     const cdn = cdnUrl(value);
-    if (cdn) return download(cdn);
+    if (cdn) return offline ? result(503) : download(cdn);
     if (url.origin !== "https://assetdelivery.roblox.com") return result(404);
     const version2 = /^\/v2\/assetId\/([1-9]\d{0,19})$/.exec(url.pathname);
     const id = version2?.[1] ||
       (url.pathname === "/v1/asset/" || url.pathname === "/v1/asset" ? url.searchParams.get("id") : null);
     if (!id || !numeric.test(id)) return result(404);
+    if (offline) {
+      warn(id, "Networking is disabled. Include this asset in the place ZIP.");
+      return result(503);
+    }
     const asset = await lookup(id);
     if (!asset.url) {
       if (!version2) warn(id, asset.message);

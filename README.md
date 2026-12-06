@@ -47,6 +47,8 @@ assets.json
 
 For a separate asset host, pass the `assets` URL to a JSON mapping such as `{"12345":"./mesh.bin"}`. Its URLs resolve from the manifest. A remote place or asset host must permit browser reads through CORS. The player stores Studio archives in browser Cache Storage and checks for a new Studio version after seven days. On repeat opens, it prepares the same assets from disk. If the version check fails, it can reuse a complete cached set. Clearing site data also clears the player cache.
 
+Add `?offline=1` to the player page to disable in-game networking, remote places, and external asset manifests. The browser still loads the player itself from its host. Open a place once with networking enabled to fill the built-in assets cache, then drop a local place or ZIP in the network-off player. Include any game-specific assets in the ZIP.
+
 ### Pre-bake lighting for a place ZIP
 
 Use Node.js 22 or newer and an unpacked static or WASM player build. Pass your place's bundle directory, with the place file already at its root, and the directory holding your installed Studio content.
@@ -86,6 +88,8 @@ docker run --rm --platform linux/amd64 \
 ```
 
 The container user is UID 1000. Ensure the mounted output directory is writable by that user. The image contains the Rustudio release and software renderer. The named volume keeps Studio content local to the worker.
+
+Add `--no-network` to a capture command to block new network sockets for Rustudio, FFmpeg, and their descendants. The flag requires Linux and `libseccomp.so.2`, which the capture image includes. Prepare the Studio content and game asset cache before running the job. The receipt records `"network": "disabled"` when the restriction is active.
 
 ### Felicity job handoff
 

@@ -5,6 +5,7 @@
 
   const versionUrl = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64";
   const cacheName = "rustudio-studio-cdn-v1";
+  const offline = window.__rswOffline;
   const versionKey = new URL("./__studio-version-v1", location.href).href;
   const versionLifetime = 7 * 24 * 60 * 60 * 1000;
   const retryDelay = 60 * 60 * 1000;
@@ -52,6 +53,7 @@
       /^https:\/\/setup\.rbxcdn\.com\/(version-[a-z0-9]+)-content-fonts\.zip$/i.exec(url)?.[1]
     )].find(complete);
 
+    if (offline) return fallback ? { version: fallback, cached: true } : null;
     if (fallback && !isVersion(saved?.version)) {
       // Adopt the complete set created by older Place Player builds.
       remember(fallback, now + versionLifetime);
@@ -81,6 +83,7 @@
   }
 
   const versionChoice = selectVersion().catch(() => null);
+  if (offline) window.__rswOfflineStudio = versionChoice.then(Boolean);
 
   window.fetch = async (input, init) => {
     // The engine retries the optional local pack after the HTML probe.
@@ -103,6 +106,7 @@
           }
           return Response.json({ clientVersionUpload: selected.version });
         }
+        if (offline) return new Response(null, { status: 503 });
       }
       const archive = pending.get(input.url);
       if (archive) {

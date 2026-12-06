@@ -71,8 +71,22 @@ def package(source, output, optimizer, static):
             page = page.replace(f"'/{filename}", f"'./{filename}")
         page = page.replace('fetch("./__rbx_health", { cache: "no-store" })',
                             'Promise.resolve(new Response(null, { status: 404 }))')
+        # Static and hosted runtimes enforce the same connection policy. The
+        # only HTTP fetch allowed in this iframe is the engine binary itself.
+        page = page.replace('<meta charset="utf-8" />', f'''<meta charset="utf-8" />
+  <script>
+    window.__rswOffline = new URLSearchParams(location.search).get("offline") === "1";
+    if (window.__rswOffline) {{
+      const wasm = new URL("./{name}", location.href).href;
+      const policy = document.createElement("meta");
+      policy.httpEquiv = "Content-Security-Policy";
+      policy.content = `default-src 'none'; connect-src ${{wasm}}; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'`;
+      document.head.append(policy);
+    }}
+  </script>''', 1)
         page = page.replace('window.__rswBootPack = fetch("./studio-boot.pack.gz")',
-                            'window.__rswBootPack = (window.__rswBootPackResponse = fetch("./studio-boot.pack.gz"))')
+                            'window.__rswBootPack = (window.__rswBootPackResponse = window.__rswOffline'
+                            ' ? Promise.resolve(new Response(null, { status: 404 })) : fetch("./studio-boot.pack.gz"))')
         relay = "false" if static else "true"
         page = page.replace("</head>",
                             '<style>#rsw_player{display:none!important}</style>'
