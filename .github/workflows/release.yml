@@ -120,42 +120,62 @@ jobs:
           docker run --rm -i --network none -v "$studio_content" -v "$GITHUB_WORKSPACE:/work:ro" \
             --entrypoint sh "$image" -e <<'SHADER_SMOKE'
           cd /output
-          python3 -c 'import json; spec = json.load(open("/work/examples/capture.json")); spec["shots"] = spec["shots"][:1]; print(json.dumps(spec))' > shot.json
-          export MESA_SHADER_CACHE_SHOW_STATS=true
-          for attempt in 1 2; do
-            sh /opt/capture/prime-shader-cache.sh "primed-cache-$attempt" /work/web/sample.rbxlx shot.json
-            for mode in empty primed; do
-              cache="$PWD/$mode-cache-$attempt"
-              mkdir -p "$cache"
-              MESA_SHADER_CACHE_DIR="$cache" python3 /opt/capture/place-capture.py /work/web/sample.rbxlx \
-                --job shot.json --output "$mode-$attempt" --no-network
-            done
-          done
+          export RUSTUDIO_NO_PIPELINE_CACHE=1
+          export MESA_DISK_CACHE_MULTI_FILE=1
           python3 - <<'SHADER_COMPARE'
           import hashlib
           import json
-          import re
+          import os
+          import subprocess
           from pathlib import Path
 
-          def capture(path):
+          place = "/work/web/sample.rbxlx"
+          spec = json.loads(Path("/work/examples/capture.json").read_text())
+          spec["shots"] = spec["shots"][:1]
+          Path("shot.json").write_text(json.dumps(spec))
+
+          def sha256(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          def capture(path, cache):
+              cache.mkdir(exist_ok=True)
+              subprocess.run(["python3", "/opt/capture/place-capture.py", place, "--job", "shot.json",
+                              "--output", str(path), "--no-network"],
+                             env={**os.environ, "MESA_SHADER_CACHE_DIR": str(cache.resolve())}, check=True)
               receipt = json.loads((path / "receipt.json").read_text())
               assert receipt["status"] == "complete" and receipt["network"] == "disabled", receipt
               shot = receipt["shots"][0]["receipt"]
-              assert shot["sha256"] == hashlib.sha256((path / "shot-00.png").read_bytes()).hexdigest()
-              log = (path / "shot-00.engine.log").read_text()
-              rows = re.findall(r"disk shader cache:\s+hits\s*=\s*(\d+),\s*misses\s*=\s*(\d+)", log)
-              assert rows, f"Missing Mesa shader-cache statistics from {path}:\n{log}"
-              return shot, sum(int(hit) for hit, _ in rows), sum(int(miss) for _, miss in rows)
+              assert shot["sha256"] == sha256(path / "shot-00.png")
+              return shot
 
           for attempt in (1, 2):
-              empty, empty_hits, empty_misses = capture(Path(f"empty-{attempt}"))
-              primed, primed_hits, primed_misses = capture(Path(f"primed-{attempt}"))
+              cache = Path(f"primed-cache-{attempt}")
+              subprocess.run(["sh", "/opt/capture/prime-shader-cache.sh", str(cache), place, "shot.json"], check=True)
+              shaders = {}
+              # Multi-file Mesa stores compiled payloads under hash prefixes. The index lives one level up.
+              for path in cache.glob("mesa_shader_cache/[0-9a-f][0-9a-f]/*"):
+                  details = path.stat()
+                  if path.is_file() and details.st_size:
+                      shaders[path] = (details.st_ino, details.st_mtime_ns, details.st_size, sha256(path))
+                      # An old access time makes reads observable on relatime mounts.
+                      os.utime(path, ns=(0, details.st_mtime_ns))
+              assert shaders, "Mesa produced no compiled shader payloads"
+
+              empty = capture(Path(f"empty-{attempt}"), Path(f"empty-cache-{attempt}"))
+              assert all(path.stat().st_atime_ns == 0 for path in shaders), "Empty run touched the primed cache"
+              primed = capture(Path(f"primed-{attempt}"), cache)
+              reads = 0
+              for path, expected in shaders.items():
+                  if path.exists():
+                      details = path.stat()
+                      unchanged = (details.st_ino, details.st_mtime_ns, details.st_size, sha256(path)) == expected
+                      reads += details.st_atime_ns > 0 and unchanged
+              assert reads > 0, "The primed run did not read any unchanged Mesa shader payloads"
               for key in ("inputSha256", "renderer", "camera", "sha256"):
                   assert empty[key] == primed[key], key
-              print(f"Shader cache trial {attempt}: empty {empty_hits} hits / {empty_misses} misses, "
-                    f"{empty['timings']['engineMs']} ms. Primed {primed_hits} hits / {primed_misses} misses, "
-                    f"{primed['timings']['engineMs']} ms. PNG {primed['sha256']}.")
-              assert primed_hits > empty_hits and primed_misses < empty_misses, "Mesa did not reuse the primed cache"
+              print(f"Shader cache trial {attempt}: read {reads}/{len(shaders)} unchanged payloads. "
+                    f"Engine empty {empty['timings']['engineMs']} ms, primed {primed['timings']['engineMs']} ms. "
+                    f"PNG {primed['sha256']}.")
           SHADER_COMPARE
           SHADER_SMOKE
 
