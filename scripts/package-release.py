@@ -62,11 +62,12 @@ def main():
         cli = staging / (basename + "-cli")
         for name in (
             "capture/place-capture.py", "capture/play-camera.luau", "examples/capture.json",
-            "web/sample.rbxlx", "README.md", "LICENSE",
+            "web/sample.rbxlx", "LICENSE",
         ):
             target = cli / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
+        shutil.copyfile(ROOT / "capture/README.md", cli / "README.md")
         shutil.make_archive(str(output / cli.name), "gztar", staging, cli.name)
 
         source = staging / (basename + "-source")
