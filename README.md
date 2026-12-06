@@ -17,7 +17,7 @@ Drop a Roblox place into your browser for a quick playtest. Capture a scene, che
 - **CLI.** Script a camera and inputs to capture screenshots, clips, or game audio. [Capture guide](capture/README.md)
 - **Linux AMD64 Docker image.** Run the same capture jobs in CI or an agent loop.
 
-**Speed up repeat opens.** The browser caches built-in content. Run `bake-lighting.mjs` from the WASM download to pack precomputed lighting into a place ZIP. [Lighting guide](docs/browser.md#pre-bake-lighting-for-a-place-zip)
+**Speed up repeat opens.** The browser caches built-in content. Run `bake-lighting.mjs` from the WASM download to pack precomputed lighting into a place ZIP. For Linux captures, use `prime-shader-cache.sh` to prepare Mesa's cache. [Precompute guide](docs/precompute.md)
 
 Play sessions run locally. Lighting, materials, and some gameplay can differ from Roblox Studio.
 

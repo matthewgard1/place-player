@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -24,18 +24,35 @@ async function main() {
   const bindings = await import(pathToFileURL(join(runtime, script)));
   if (typeof bindings.bake_lighting !== "function") throw new Error("This player build does not include the lighting baker.");
   const { lightingPath, lightingRequest, validLighting } = await import(pathToFileURL(join(runtime, "lighting-format.mjs")));
-  await bindings.default({ module_or_path: await readFile(join(runtime, wasm)) });
+  let initialized = false;
 
   async function bake(kind, limit, orientation, paths, mobile) {
     const faces = await Promise.all(paths.map(path => readFile(path)));
     const request = lightingRequest(kind, limit, orientation, faces, mobile);
-    const baked = bindings.bake_lighting(request);
-    if (!validLighting(baked, request)) throw new Error("Could not bake the six source textures.");
     const hash = createHash("sha256").update(request).digest("hex");
     const relative = lightingPath(hash);
     const target = join(bundle, relative);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, baked);
+    const existing = await readFile(target).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    if (!existing || !validLighting(existing, request)) {
+      if (!initialized) {
+        await bindings.default({ module_or_path: await readFile(join(runtime, wasm)) });
+        initialized = true;
+      }
+      const baked = bindings.bake_lighting(request);
+      if (!validLighting(baked, request)) throw new Error("Could not bake the six source textures.");
+      await mkdir(dirname(target), { recursive: true });
+      const temporary = await mkdtemp(join(dirname(target), ".bake-"));
+      const staged = join(temporary, "lighting.bin");
+      try {
+        await writeFile(staged, baked);
+        await rename(staged, target);
+      } finally {
+        await rm(temporary, { recursive: true, force: true });
+      }
+    }
     console.log(relative);
   }
 

@@ -61,7 +61,8 @@ def main():
 
         cli = staging / (basename + "-cli")
         for name in (
-            "capture/place-capture.py", "capture/play-camera.luau", "examples/capture.json",
+            "capture/place-capture.py", "capture/play-camera.luau", "capture/prime-shader-cache.sh",
+            "examples/capture.json",
             "web/sample.rbxlx", "LICENSE",
         ):
             target = cli / name
