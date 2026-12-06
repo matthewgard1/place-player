@@ -14,6 +14,35 @@ function asBytes(value, label) {
   throw new TypeError(`${label} requires an ArrayBuffer or a typed array.`);
 }
 
+function waitForFirstFrame(canvas, signal) {
+  signal.throwIfAborted();
+  const ready = "data-place-player-ready";
+  return new Promise((resolve, reject) => {
+    function cleanup() {
+      clearTimeout(timer);
+      observer.disconnect();
+      signal.removeEventListener("abort", abort);
+    }
+    const abort = () => {
+      cleanup();
+      reject(signal.reason);
+    };
+    function check() {
+      if (!canvas.hasAttribute(ready)) return;
+      cleanup();
+      resolve();
+    }
+    const observer = new MutationObserver(check);
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("The player took too long to draw its first frame."));
+    }, 120_000);
+    signal.addEventListener("abort", abort, { once: true });
+    observer.observe(canvas, { attributes: true, attributeFilter: [ready] });
+    check();
+  });
+}
+
 /** Mount one player in this document. The host owns network access and supplies all bytes. */
 export async function mountPlacePlayer(canvas, { wasmBytes, studioContent, backend = "webgl", onStatus, onAssetWarning } = {}) {
   if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) throw new TypeError("Connect a canvas before mounting the player.");
@@ -82,6 +111,7 @@ export async function mountPlacePlayer(canvas, { wasmBytes, studioContent, backe
         lighting = previous;
         throw new Error(cause?.message ?? String(cause), { cause });
       }
+      await waitForFirstFrame(canvas, signal);
       onStatus?.("");
     },
     focus() {

@@ -19,7 +19,7 @@ player.focus();
 player.dispose();
 ```
 
-The module also exports `wasmUrl` for hosts that can request the versioned binary. The direct player accepts the bytes of a `.rbxl`, `.rbxlx`, or bundled ZIP. It also accepts a browser `File`. Open can replace a place on the mounted canvas. Dispose releases the viewport, input handlers, and game, and the same document can mount a new player. Mount one player at a time per document.
+The module also exports `wasmUrl` for hosts that can request the versioned binary. The direct player accepts the bytes of a `.rbxl`, `.rbxlx`, or bundled ZIP. It also accepts a browser `File`. `open()` resolves when the first playable frame is ready and can replace a place on the mounted canvas. Dispose releases the viewport, input handlers, and game, and the same document can mount a new player. Mount one player at a time per document.
 
 For Felicity, serve the published JavaScript modules through the approved Face library path. Keep the current Face sandbox and feed it the pinned engine, Studio boot pack, and exact Project File bytes through a host-owned transport. The Face does not need network fetches, nested frames, workers, browser storage, or pointer lock. Use drag camera controls. ZIPs can supply game assets and pre-baked lighting. On a bake miss, the direct player computes lighting on its thread.
 
